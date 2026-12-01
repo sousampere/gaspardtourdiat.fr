@@ -11,6 +11,7 @@ frontend/            React (Vite) — site public + back-office /admin
 backend/             API Express + MariaDB
 design/templates/    11 maquettes HTML autonomes (choix du style)
 docker-compose.yml   MariaDB
+Makefile             raccourcis (sauvegarde/restauration de la base)
 ```
 
 ## Démarrage
@@ -82,14 +83,31 @@ GitHub** permet de revenir à la version d'origine).
 
 ## Modèle de données
 
-`schema.sql` définit : `admin_users`, singletons `profile` / `about`, et les
-collections `socials`, `stats`, `services`, `experience`, `projects`, `skills`,
-`facts`, `settings`, `github_repos`. Le seed est idempotent.
+`schema.sql` définit : `admin_users`, singletons `profile` / `about` / `footer`,
+et les collections `socials`, `stats`, `services`, `experience`,
+`work_experience`, `projects`, `skills`, `facts`, `footer_links`, `settings`,
+`github_repos`. Le seed est idempotent.
+
+## Sauvegarde du contenu
+
+Tout ce qui est édité dans l'admin vit en base. Deux commandes suffisent :
+
+```sh
+make backup             # backups/portfolio-<date>.sql (dump complet)
+make load               # restaure la sauvegarde la plus récente
+make load FILE=backups/portfolio-20260101-120000.sql
+make backups            # liste les fichiers disponibles
+```
+
+`make load` prend d'abord un instantané de l'état courant
+(`backups/pre-load-<date>.sql`) : un mauvais chargement reste annulable en le
+réimportant. Les dumps passent par `docker compose exec`, les identifiants
+restent dans l'environnement du conteneur. `backups/` est ignoré par git.
 
 ## Notes de sécurité
 
 - Les mots de passe admin sont hachés (bcrypt).
 - Les routes `/api/admin/*` exigent un JWT valide.
-- Le token GitHub est stocké en base et n'est **jamais** renvoyé par l'API
-  (`hasToken: true/false` uniquement).
+- Le token GitHub vit uniquement dans `.env` (`GITHUB_TOKEN`) : jamais en base,
+  jamais renvoyé par l'API (`tokenConfigured: true/false` seulement).
 - En production : `JWT_SECRET` aléatoire, HTTPS, et restreindre `CORS_ORIGIN`.

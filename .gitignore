@@ -22,3 +22,6 @@ design/
 
 # Uploads
 backend/uploads/
+
+# Database backups (make backup)
+backups/

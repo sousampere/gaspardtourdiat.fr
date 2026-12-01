@@ -87,6 +87,7 @@ CREATE TABLE IF NOT EXISTS experience (
   year        VARCHAR(60)  NOT NULL,
   title       VARCHAR(160) NOT NULL,
   description VARCHAR(255) NOT NULL DEFAULT '',
+  url         VARCHAR(255) NOT NULL DEFAULT '',
   sort        INT NOT NULL DEFAULT 0
 );
 
@@ -96,6 +97,7 @@ CREATE TABLE IF NOT EXISTS work_experience (
   year        VARCHAR(60)  NOT NULL,
   title       VARCHAR(160) NOT NULL,
   description VARCHAR(255) NOT NULL DEFAULT '',
+  url         VARCHAR(255) NOT NULL DEFAULT '',
   sort        INT NOT NULL DEFAULT 0
 );
 
@@ -105,6 +107,7 @@ CREATE TABLE IF NOT EXISTS projects (
   title            VARCHAR(160) NOT NULL,
   description      TEXT NOT NULL,
   readme           LONGTEXT NULL,
+  created_on       DATE NULL,
   preview_url      VARCHAR(512) NULL,
   preview_type     VARCHAR(40)  NULL,
   tags             JSON NULL,

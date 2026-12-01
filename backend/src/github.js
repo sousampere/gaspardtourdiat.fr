@@ -44,6 +44,8 @@ function normalizeRepo(r) {
     isFork: r.fork ? 1 : 0,
     archived: r.archived ? 1 : 0,
     pushedAt: r.pushed_at ? r.pushed_at.slice(0, 19).replace('T', ' ') : null,
+    // Repo creation date, used as the project's date on the site.
+    createdAt: r.created_at ? r.created_at.slice(0, 10) : null,
     defaultBranch: r.default_branch || 'main',
   }
 }

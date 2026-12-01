@@ -44,14 +44,14 @@ export const siteFallback = {
     { icon: 'box', title: 'Infra & conteneurs', description: 'Docker, MariaDB, Nginx : des environnements reproductibles et isolés.' },
   ],
   experience: [
-    { year: '2023 — ∞', title: '42 Paris', description: 'Cursus systèmes, réseau & programmation' },
-    { year: '2024', title: 'Projets open source', description: 'Contributions et outils personnels' },
-    { year: '2025', title: 'Inception & Webserv', description: 'Infra Docker et serveur HTTP maison' },
-    { year: '2026', title: 'Recherche de stage', description: 'Systèmes, web ou DevOps' },
+    { year: '2023 — ∞', title: '42 Paris', description: 'Cursus systèmes, réseau & programmation', url: '' },
+    { year: '2024', title: 'Projets open source', description: 'Contributions et outils personnels', url: '' },
+    { year: '2025', title: 'Inception & Webserv', description: 'Infra Docker et serveur HTTP maison', url: '' },
+    { year: '2026', title: 'Recherche de stage', description: 'Systèmes, web ou DevOps', url: '' },
   ],
   workExperience: [
-    { year: '2025', title: 'Stage — développeur web', description: 'Application React & API Node, revue de code et tests' },
-    { year: '2024', title: 'Freelance', description: 'Sites vitrines et automatisations, du design au déploiement' },
+    { year: '2025', title: 'Stage — développeur web', description: 'Application React & API Node, revue de code et tests', url: '' },
+    { year: '2024', title: 'Freelance', description: 'Sites vitrines et automatisations, du design au déploiement', url: '' },
   ],
   footer: {
     copyright: '© {year} {name}',

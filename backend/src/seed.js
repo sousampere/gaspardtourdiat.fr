@@ -32,6 +32,7 @@ async function run() {
     // Projects absorb GitHub repos: README + provenance + visibility.
     const projectColumns = [
       ['readme', "LONGTEXT NULL"],
+      ['created_on', 'DATE NULL'],
       ['preview_url', 'VARCHAR(512) NULL'],
       ['preview_type', 'VARCHAR(40) NULL'],
       ['source', "VARCHAR(20) NOT NULL DEFAULT 'manual'"],
@@ -57,6 +58,14 @@ async function run() {
     // Section titles: insert any missing defaults, never overwrite edited ones.
     await conn.query(
       "ALTER TABLE sections ADD COLUMN IF NOT EXISTS cta_label VARCHAR(120) NOT NULL DEFAULT ''",
+    )
+    // Timeline rows (études + expériences) can carry an optional link; the
+    // arrow is only shown when one is set.
+    await conn.query(
+      "ALTER TABLE work_experience ADD COLUMN IF NOT EXISTS url VARCHAR(255) NOT NULL DEFAULT ''",
+    )
+    await conn.query(
+      "ALTER TABLE experience ADD COLUMN IF NOT EXISTS url VARCHAR(255) NOT NULL DEFAULT ''",
     )
     for (let i = 0; i < defaultSections.length; i++) {
       const s = defaultSections[i]

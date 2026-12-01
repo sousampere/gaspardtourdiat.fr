@@ -109,8 +109,8 @@ export async function getSiteContent() {
     query('SELECT label, url FROM socials ORDER BY sort, id'),
     query('SELECT value, label FROM stats ORDER BY sort, id'),
     query('SELECT icon, title, description FROM services ORDER BY sort, id'),
-    query('SELECT year, title, description FROM experience ORDER BY sort, id'),
-    query('SELECT year, title, description FROM work_experience ORDER BY sort, id'),
+    query('SELECT year, title, description, url FROM experience ORDER BY sort, id'),
+    query('SELECT year, title, description, url FROM work_experience ORDER BY sort, id'),
     getVisibleProjects(),
     query('SELECT label FROM skills ORDER BY sort, id'),
     query('SELECT label, `value` FROM facts ORDER BY sort, id'),
@@ -154,11 +154,13 @@ export async function getSiteContent() {
       year: e.year,
       title: e.title,
       description: e.description,
+      url: e.url || '',
     })),
     workExperience: workExperience.map((e) => ({
       year: e.year,
       title: e.title,
       description: e.description,
+      url: e.url || '',
     })),
     footer: {
       copyright: f.copyright ?? '',
@@ -178,6 +180,7 @@ export async function getSiteContent() {
       forks: pr.forks,
       isFork: !!pr.is_fork,
       pinned: !!pr.pinned,
+      createdOn: pr.created_on || null,
       hasReadme: !!pr.has_readme,
       previewUrl: pr.preview_url || null,
       previewType: pr.preview_type || null,
@@ -238,11 +241,11 @@ function mergeSections(rows) {
 export async function getVisibleProjects() {
   return query(
     `SELECT id, code, title, description, tags, href, source, language, stars, forks,
-            is_fork, pinned,
+            is_fork, pinned, created_on,
             (readme IS NOT NULL AND readme <> '') AS has_readme,
             preview_url, preview_type
        FROM projects WHERE hidden = 0
-      ORDER BY pinned DESC, source = 'github', sort, id`,
+      ORDER BY pinned DESC, sort, id`,
   )
 }
 

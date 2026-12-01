@@ -31,13 +31,20 @@ export default function ExperienceSection() {
       <ListEditor
         rows={data}
         onChange={setData}
-        blank={{ year: '', title: '', description: '' }}
+        blank={{ year: '', title: '', description: '', url: '' }}
         addLabel="Ajouter une étape"
         renderRow={(row, _i, update) => (
-          <div className="af-inline3">
-            <TextInput value={row.year} onChange={(v) => update({ year: v })} placeholder="2026" />
-            <TextInput value={row.title} onChange={(v) => update({ title: v })} placeholder="Titre" />
-            <TextInput value={row.description} onChange={(v) => update({ description: v })} placeholder="Description" />
+          <div className="af-stack">
+            <div className="af-inline3">
+              <TextInput value={row.year} onChange={(v) => update({ year: v })} placeholder="2026" />
+              <TextInput value={row.title} onChange={(v) => update({ title: v })} placeholder="Titre" />
+              <TextInput value={row.description} onChange={(v) => update({ description: v })} placeholder="Description" />
+            </div>
+            <TextInput
+              value={row.url}
+              onChange={(v) => update({ url: v })}
+              placeholder="Lien (https://…) — vide : pas de flèche, ligne non cliquable"
+            />
           </div>
         )}
       />

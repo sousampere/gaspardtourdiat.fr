@@ -50,12 +50,19 @@ Chaque section du site est éditable :
   photo, le monogramme est utilisé.
 - **Statistiques** — les chiffres sous le hero
 - **Services** — les cartes « Ce que je construis »
-- **Parcours** — la timeline de formation (études)
+- **Parcours** — la timeline de formation (études). Chaque ligne accepte un
+  **lien** : la ligne devient cliquable et la flèche s'affiche ; sans lien, pas
+  de flèche.
 - **Expériences** — la timeline des expériences professionnelles (stages, emplois),
-  affichée juste sous le Parcours
+  affichée juste sous le Parcours. Chaque ligne accepte un **lien** : la ligne
+  devient cliquable et la flèche s'affiche ; sans lien, pas de flèche.
 - **Projets** — tous les projets du site, avec un **éditeur Markdown + aperçu
-  live** pour le README, et un interrupteur visible/épinglé. Un clic sur un
-  projet du site ouvre son README dans un panneau latéral.
+  live** pour le README, un interrupteur visible/épinglé et une **date** (celle
+  de création du dépôt pour GitHub, saisie à la main sinon — par défaut le jour
+  courant). Les flèches ↑/↓ de la liste règlent l'**ordre d'apparition** sur le
+  site. Un clic sur un projet du site ouvre son README dans un panneau latéral.
+  Le site affiche **3 projets** (les épinglés d'abord), puis **5 de plus** par
+  clic.
 - **À propos** — texte, compétences, fiche technique
 - **Pied de page** — textes de gauche/droite et liens libres. Jetons disponibles :
   `{year}`, `{name}`, `{city}`, `{email}`.

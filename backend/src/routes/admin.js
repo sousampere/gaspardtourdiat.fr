@@ -98,8 +98,8 @@ const collections = {
   socials: { fields: ['label', 'url'], table: 'socials' },
   stats: { fields: ['value', 'label'], table: 'stats' },
   services: { fields: ['icon', 'title', 'description'], table: 'services' },
-  experience: { fields: ['year', 'title', 'description'], table: 'experience' },
-  experiences: { fields: ['year', 'title', 'description'], table: 'work_experience' },
+  experience: { fields: ['year', 'title', 'description', 'url'], table: 'experience' },
+  experiences: { fields: ['year', 'title', 'description', 'url'], table: 'work_experience' },
   footer_links: { fields: ['label', 'url'], table: 'footer_links' },
   skills: { fields: ['label'], table: 'skills' },
   facts: { fields: ['label', 'value'], table: 'facts' },
@@ -161,7 +161,16 @@ for (const [name, def] of Object.entries(collections)) {
 
 /* ───────────────────────── PROJECTS ───────────────────────── */
 
-const PROJECT_FIELDS = ['code', 'title', 'description', 'tags', 'href', 'readme', 'hidden', 'pinned']
+const PROJECT_FIELDS = ['code', 'title', 'description', 'tags', 'href', 'readme', 'hidden', 'pinned', 'created_on']
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+
+/** Local calendar day (not UTC: at 00:30 in Paris, UTC is still yesterday). */
+function today() {
+  const d = new Date()
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
 
 function projectPayload(body = {}) {
   const out = {}
@@ -170,6 +179,8 @@ function projectPayload(body = {}) {
     if (f === 'tags') out.tags = JSON.stringify(Array.isArray(body.tags) ? body.tags : [])
     else if (f === 'hidden' || f === 'pinned') out[f] = body[f] ? 1 : 0
     else if (f === 'readme') out.readme = body.readme ?? ''
+    // Empty date = "no date"; anything malformed is ignored rather than reaching SQL.
+    else if (f === 'created_on') out.created_on = DATE_RE.test(body.created_on || '') ? body.created_on : null
     else out[f] = body[f] ?? ''
   }
   return out
@@ -204,8 +215,8 @@ adminRouter.post(
     const preview = extractPreview(data.readme || '')
     const r = await execute(
       `INSERT INTO projects
-         (code, title, description, tags, href, readme, preview_url, preview_type, hidden, pinned, sort)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(sort),0)+1 FROM projects p2))`,
+         (code, title, description, tags, href, readme, created_on, preview_url, preview_type, hidden, pinned, sort)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(sort),0)+1 FROM projects p2))`,
       [
         data.code ?? '',
         data.title ?? 'Nouveau projet',
@@ -213,6 +224,8 @@ adminRouter.post(
         data.tags ?? '[]',
         data.href ?? '#',
         data.readme ?? '',
+        // A manual project is dated today unless the author picks a day.
+        data.created_on || today(),
         preview?.url ?? null,
         preview?.type ?? null,
         data.hidden ?? 0,
@@ -245,6 +258,20 @@ adminRouter.put(
         [...keys.map((k) => data[k]), req.params.id],
       )
     }
+    ok(res)
+  }),
+)
+
+adminRouter.post(
+  '/projects/reorder',
+  asyncRoute(async (req, res) => {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(Number).filter(Number.isInteger) : []
+    if (!ids.length) return res.status(400).json({ error: 'Aucun identifiant fourni.' })
+    await withTransaction(async (conn) => {
+      for (let i = 0; i < ids.length; i++) {
+        await conn.execute('UPDATE projects SET sort = ? WHERE id = ?', [i + 1, ids[i]])
+      }
+    })
     ok(res)
   }),
 )
@@ -335,15 +362,16 @@ adminRouter.post(
         if (existing.length === 0) {
           await conn.execute(
             `INSERT INTO projects
-               (code, title, description, readme, preview_url, preview_type, tags, href, source,
+               (code, title, description, readme, created_on, preview_url, preview_type, tags, href, source,
                 github_repo_id, github_full_name, language, stars, forks, is_fork, pushed_at, sort)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'github', ?, ?, ?, ?, ?, ?, ?,
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'github', ?, ?, ?, ?, ?, ?, ?,
                      (SELECT COALESCE(MAX(sort),0)+1 FROM projects p2))`,
             [
               r.isFork ? 'FORK' : 'REPO',
               r.name,
               r.description || 'Aucune description.',
               readme,
+              r.createdAt,
               preview?.url ?? null,
               preview?.type ?? null,
               JSON.stringify([r.language, r.isFork ? 'Fork' : null, `${r.stars} ★`].filter(Boolean)),
@@ -361,14 +389,15 @@ adminRouter.post(
         } else if (!existing[0].edited) {
           // Untouched since last sync → refresh metadata and README.
           await conn.execute(
-            `UPDATE projects SET title = ?, description = ?, readme = ?, preview_url = ?,
-                    preview_type = ?, tags = ?, href = ?,
+            `UPDATE projects SET title = ?, description = ?, readme = ?, created_on = ?,
+                    preview_url = ?, preview_type = ?, tags = ?, href = ?,
                     language = ?, stars = ?, forks = ?, is_fork = ?, pushed_at = ?
               WHERE id = ?`,
             [
               r.name,
               r.description || 'Aucune description.',
               readme,
+              r.createdAt,
               preview?.url ?? null,
               preview?.type ?? null,
               JSON.stringify([r.language, r.isFork ? 'Fork' : null, `${r.stars} ★`].filter(Boolean)),

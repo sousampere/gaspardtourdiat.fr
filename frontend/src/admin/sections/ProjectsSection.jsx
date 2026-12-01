@@ -5,6 +5,13 @@ import { AdminSection, Button, Field, TextInput, TextArea, Toggle, Loading, useT
 // Markdown editor + renderer are heavy; only load them on the Projets tab.
 const MarkdownEditor = lazy(() => import('../MarkdownEditor.jsx'))
 
+/** Local calendar day, matching the API's default for a new project. */
+function today() {
+  const d = new Date()
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
 const EMPTY = {
   id: null,
   code: 'PROJ',
@@ -15,6 +22,7 @@ const EMPTY = {
   readme: '',
   hidden: 0,
   pinned: 0,
+  created_on: today(),
   source: 'manual',
 }
 
@@ -80,6 +88,7 @@ export default function ProjectsSection() {
             readme: draft.readme,
             hidden: draft.hidden,
             pinned: draft.pinned,
+            created_on: draft.created_on || '',
           },
         })
         toast.show(`« ${draft.title} » enregistré`)
@@ -125,6 +134,25 @@ export default function ProjectsSection() {
     }
   }
 
+  const move = async (index, dir) => {
+    const target = index + dir
+    if (target < 0 || target >= rows.length) return
+    const next = [...rows]
+    ;[next[index], next[target]] = [next[target], next[index]]
+    setRows(next)
+    try {
+      await api('/admin/projects/reorder', {
+        method: 'POST',
+        auth: true,
+        body: { ids: next.map((r) => r.id) },
+      })
+      await load()
+    } catch (e) {
+      toast.show(e.message, 'error')
+      await load()
+    }
+  }
+
   const resetReadme = async () => {
     if (!window.confirm('Récupérer le README depuis GitHub et écraser la version actuelle ?')) return
     setSaving(true)
@@ -152,23 +180,28 @@ export default function ProjectsSection() {
     >
       <div className="pj-layout">
         <div className="pj-list">
-          {rows.map((row) => (
-            <button
-              type="button"
-              key={row.id}
-              className={`pj-item${row.id === selectedId ? ' is-active' : ''}${row.hidden ? ' is-hidden' : ''}`}
-              onClick={() => select(row)}
-            >
-              <span className="pj-item-title">
-                {row.pinned ? '★ ' : ''}
-                {row.title}
-              </span>
-              <span className="pj-item-meta">
-                {row.source === 'github' ? 'GitHub' : 'Manuel'}
-                {row.readme?.trim() ? ' · README' : ''}
-                {row.hidden ? ' · masqué' : ''}
-              </span>
-            </button>
+          {rows.map((row, i) => (
+            <div className="pj-row" key={row.id}>
+              <button
+                type="button"
+                className={`pj-item${row.id === selectedId ? ' is-active' : ''}${row.hidden ? ' is-hidden' : ''}`}
+                onClick={() => select(row)}
+              >
+                <span className="pj-item-title">
+                  {row.pinned ? '★ ' : ''}
+                  {row.title}
+                </span>
+                <span className="pj-item-meta">
+                  {row.source === 'github' ? 'GitHub' : 'Manuel'}
+                  {row.readme?.trim() ? ' · README' : ''}
+                  {row.hidden ? ' · masqué' : ''}
+                </span>
+              </button>
+              <div className="pj-move">
+                <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Monter « ${row.title} »`}>↑</button>
+                <button type="button" onClick={() => move(i, 1)} disabled={i === rows.length - 1} aria-label={`Descendre « ${row.title} »`}>↓</button>
+              </div>
+            </div>
           ))}
         </div>
 
@@ -200,6 +233,22 @@ export default function ProjectsSection() {
                 <Field label="Libellé court"><TextInput value={draft.code} onChange={(v) => patch({ code: v })} placeholder="PROJ_01" /></Field>
                 <Field label="Titre"><TextInput value={draft.title} onChange={(v) => patch({ title: v })} /></Field>
                 <Field label="Lien (source, démo…)"><TextInput value={draft.href} onChange={(v) => patch({ href: v })} placeholder="https://…" /></Field>
+                <Field
+                  label="Date"
+                  hint={
+                    draft.source === 'github'
+                      ? 'Date de création du dépôt GitHub (synchronisée).'
+                      : 'Par défaut le jour de la création.'
+                  }
+                >
+                  <input
+                    type="date"
+                    className="af-input"
+                    value={(draft.created_on || '').slice(0, 10)}
+                    onChange={(e) => patch({ created_on: e.target.value })}
+                    disabled={draft.source === 'github'}
+                  />
+                </Field>
               </div>
 
               <Field label="Description (carte)">
@@ -255,6 +304,7 @@ function isDirty(draft, rows) {
     saved.readme !== draft.readme ||
     (saved.tags || []).join(',') !== (draft.tags || []).join(',') ||
     !!saved.hidden !== !!draft.hidden ||
-    !!saved.pinned !== !!draft.pinned
+    !!saved.pinned !== !!draft.pinned ||
+    (saved.created_on || '') !== (draft.created_on || '')
   )
 }

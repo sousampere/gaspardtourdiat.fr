@@ -18,13 +18,29 @@ export default function Experiences() {
 
         <ol className="timeline">
           {rows.map((item) => (
-            <li className="trow" key={`${item.year}-${item.title}`}>
+            <li
+              className={`trow${item.url ? ' has-link' : ''}`}
+              key={`${item.year}-${item.title}`}
+            >
               <span className="yr">{item.year}</span>
               <h3>{item.title}</h3>
               <span className="sub">{item.description}</span>
-              <span className="ar" aria-hidden="true">
-                <Icon name="arrow" width="15" height="15" />
-              </span>
+
+              {/* The arrow is the "this opens something" cue: no link, no arrow. */}
+              {item.url ? (
+                <>
+                  <span className="ar" aria-hidden="true">
+                    <Icon name="arrow" width="15" height="15" />
+                  </span>
+                  <a
+                    className="trow-link"
+                    href={item.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={`Ouvrir ${item.title}`}
+                  />
+                </>
+              ) : null}
             </li>
           ))}
         </ol>

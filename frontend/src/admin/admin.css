@@ -755,6 +755,56 @@
   padding-right: 4px;
 }
 
+.pj-row {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.pj-row .pj-item {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Reorder handles: discreet until the row is hovered/focused. */
+.pj-move {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  opacity: 0.25;
+  transition: 0.15s;
+}
+
+.pj-row:hover .pj-move,
+.pj-row:focus-within .pj-move {
+  opacity: 1;
+}
+
+.pj-move button {
+  width: 18px;
+  height: 15px;
+  display: grid;
+  place-items: center;
+  font-size: 9px;
+  line-height: 1;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.pj-move button:hover:not(:disabled) {
+  border-color: var(--line2);
+  color: var(--green2);
+}
+
+.pj-move button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
 .pj-item {
   display: flex;
   flex-direction: column;

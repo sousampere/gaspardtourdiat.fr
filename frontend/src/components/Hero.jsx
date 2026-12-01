@@ -6,6 +6,15 @@ export default function Hero() {
   const { profile, stats, sections } = useSite()
   const section = useSection(sections, 'accueil')
 
+  // The socials are editable in the admin: match on the label, and fall back
+  // to the GitHub username from the profile.
+  const socials = Array.isArray(profile.socials) ? profile.socials : []
+  const findSocial = (needle) =>
+    socials.find((s) => String(s.label || '').toLowerCase().includes(needle))
+  const githubHref =
+    findSocial('github')?.href || (profile.githubUser ? `https://github.com/${profile.githubUser}` : '')
+  const linkedinHref = findSocial('linkedin')?.href || ''
+
   return (
     <section className="hero section" id="accueil">
       <div className="container hero-grid">
@@ -32,6 +41,28 @@ export default function Hero() {
             <a className="btn ghost" href="#contact">
               Me contacter
             </a>
+            {githubHref && (
+              <a
+                className="btn ghost btn-social"
+                href={githubHref}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <Icon name="github" width="16" height="16" />
+                GitHub
+              </a>
+            )}
+            {linkedinHref && (
+              <a
+                className="btn ghost btn-social"
+                href={linkedinHref}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <Icon name="linkedin" width="16" height="16" />
+                LinkedIn
+              </a>
+            )}
           </div>
         </div>
 

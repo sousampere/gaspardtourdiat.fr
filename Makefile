@@ -3,6 +3,7 @@
 #
 #  make up                démarre MariaDB (docker compose up -d)
 #  make down              arrête MariaDB (les données restent dans le volume)
+#  make clean             supprime la base et son volume — la remet à zéro
 #  make backup            dump complet de la base → backups/portfolio-<date>.sql
 #  make load              restaure la sauvegarde la plus récente
 #  make load FILE=…       restaure un fichier précis
@@ -34,13 +35,15 @@ LOAD = docker compose exec -T $(DB_SERVICE) sh -c \
 STAMP := $(shell date +%Y%m%d-%H%M%S)
 BACKUP_FILE := $(BACKUP_DIR)/portfolio-$(STAMP).sql
 FILE ?=
+FORCE ?=
 
-.PHONY: up down logs backup load backups help \
+.PHONY: up down logs clean backup load backups help \
         _base _env _deps _seed _certs _api _web _stop-servers
 
 help:
 	@echo "make up                Démarre tout (MariaDB, seed, HTTPS, API, site)"
 	@echo "make down              Arrête tout (volume de données conservé)"
+	@echo "make clean             Supprime la base et la remet à zéro (volume effacé)"
 	@echo "make logs              Suit les logs de l'API et du site"
 	@echo "make backup            Sauvegarde la base dans $(BACKUP_DIR)/portfolio-<date>.sql"
 	@echo "make load              Restaure la sauvegarde la plus récente"
@@ -55,6 +58,17 @@ up: _base _env _deps _seed _certs _api _web
 down: _stop-servers
 	@docker compose down
 	@echo "✓ MariaDB arrêtée (les données restent dans le volume)"
+
+# Supprime le conteneur ET le volume de données : la base repart de zéro au
+# prochain `make up` (le seed est rejoué). Irréversible — confirmation requise,
+# ou FORCE=1 pour l'utiliser dans un script.
+clean: _stop-servers
+	@if [ "$(FORCE)" != "1" ]; then \
+	  printf "⚠ Supprimer la base et son volume (données perdues) ? [y/N] "; \
+	  read -r ans; case "$$ans" in y|Y|o|O|yes|oui) ;; *) echo "Annulé."; exit 1 ;; esac; \
+	fi
+	@docker compose down -v
+	@echo "✓ Base supprimée — le prochain 'make up' repart d'une base vide"
 
 backup:
 	@mkdir -p $(BACKUP_DIR)
@@ -106,7 +120,18 @@ _seed:
 	   -N -B -e "SELECT COUNT(*) FROM admin_users"' 2>/dev/null || true); \
 	if [ -z "$$count" ] || [ "$$count" = "0" ]; then \
 	  echo "→ Initialisation de la base (seed)…"; \
-	  (cd $(BACKEND_DIR) && npm run seed) || exit 1; \
+	  n=0; until (cd $(BACKEND_DIR) && npm run seed); do \
+	    n=$$((n+1)); \
+	    [ $$n -ge 3 ] && { \
+	      echo "✗ Le seed a échoué."; \
+	      echo "  « Access denied for user … » = les identifiants DB de .env/backend/.env"; \
+	      echo "  ne correspondent pas au volume MariaDB existant. MariaDB ne crée les"; \
+	      echo "  comptes qu'au premier démarrage : soit remets le mot de passe d'origine,"; \
+	      echo "  soit recrée la base (données perdues) avec 'docker compose down -v'."; \
+	      exit 1; \
+	    }; \
+	    echo "  ← nouvelle tentative dans 2 s…"; sleep 2; \
+	  done; \
 	else \
 	  echo "✓ Base déjà initialisée"; \
 	fi

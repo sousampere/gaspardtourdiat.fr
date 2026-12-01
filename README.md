@@ -48,6 +48,21 @@ le site est servi en `https://localhost:5173` (et joignable par les autres
 appareils du réseau via l'IP locale). Les certificats sont ignorés par git.
 Sans certificat, `npm run dev` continue de servir en HTTP.
 
+### Dépannage : `Access denied for user 'portfolio'@'172.18.0.1'`
+
+MariaDB ne crée les comptes (`portfolio`, `root`…) **qu'au premier démarrage**,
+sur un volume de données vide. Si `DB_USER` / `DB_PASSWORD` changent dans `.env`
+après coup, le volume garde les anciens identifiants : le seed (ou l'API) est
+alors refusé. `172.18.0.1` est simplement la passerelle Docker vue depuis l'hôte,
+pas un problème en soi.
+
+Deux issues possibles :
+
+- remettre dans `.env` / `backend/.env` le mot de passe d'origine du volume ;
+- ou repartir d'une base neuve avec `make clean` — **supprime la base et son
+  volume** (pense à `make backup` avant si le contenu compte). Le `make up`
+  suivant rejoue le seed.
+
 ## Pages
 
 | URL | Contenu |
@@ -120,13 +135,18 @@ et les collections `socials`, `stats`, `services`, `experience`,
 Tout ce qui est édité dans l'admin vit en base. Deux commandes suffisent :
 
 ```sh
-make up                 # démarre MariaDB et attend qu'elle soit prête
-make down               # arrête MariaDB (le volume de données est conservé)
+make up                 # démarre tout (MariaDB, API, site)
+make down               # arrête tout (le volume de données est conservé)
+make clean              # supprime la base et son volume → repart de zéro
 make backup             # backups/portfolio-<date>.sql (dump complet)
 make load               # restaure la sauvegarde la plus récente
 make load FILE=backups/portfolio-20260101-120000.sql
 make backups            # liste les fichiers disponibles
 ```
+
+`make clean` demande confirmation (ou `FORCE=1` pour un script) : il efface le
+volume MariaDB, donc tout le contenu édité. Le `make up` suivant recrée le
+schéma et rejoue le seed.
 
 `make load` prend d'abord un instantané de l'état courant
 (`backups/pre-load-<date>.sql`) : un mauvais chargement reste annulable en le

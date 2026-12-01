@@ -5,6 +5,8 @@ import ProfileSection from './sections/ProfileSection.jsx'
 import StatsSection from './sections/StatsSection.jsx'
 import ServicesSection from './sections/ServicesSection.jsx'
 import ExperienceSection from './sections/ExperienceSection.jsx'
+import ExperiencesSection from './sections/ExperiencesSection.jsx'
+import FooterSection from './sections/FooterSection.jsx'
 import ProjectsSection from './sections/ProjectsSection.jsx'
 import AboutSection from './sections/AboutSection.jsx'
 import GithubSection from './sections/GithubSection.jsx'
@@ -17,8 +19,10 @@ const TABS = [
   { to: 'statistiques', label: 'Statistiques', el: <StatsSection /> },
   { to: 'services', label: 'Services', el: <ServicesSection /> },
   { to: 'parcours', label: 'Parcours', el: <ExperienceSection /> },
+  { to: 'experiences', label: 'Expériences', el: <ExperiencesSection /> },
   { to: 'projets', label: 'Projets', el: <ProjectsSection /> },
   { to: 'a-propos', label: 'À propos', el: <AboutSection /> },
+  { to: 'pied-de-page', label: 'Pied de page', el: <FooterSection /> },
   { to: 'github', label: 'GitHub', el: <GithubSection /> },
 ]
 

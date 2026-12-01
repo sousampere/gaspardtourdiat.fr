@@ -35,5 +35,6 @@ export function useSection(sections, key) {
     title: s?.title || '',
     subtitle: s?.subtitle || '',
     kicker: s?.kicker || '',
+    ctaLabel: s?.ctaLabel || '',
   }
 }

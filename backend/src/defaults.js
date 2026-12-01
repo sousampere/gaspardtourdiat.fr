@@ -24,19 +24,25 @@ export const defaultSections = [
   {
     key: 'parcours',
     title: 'Parcours',
-    subtitle: '02 — EXPÉRIENCE',
+    subtitle: '02 — FORMATION',
+    kicker: '',
+  },
+  {
+    key: 'experiences',
+    title: 'Expériences',
+    subtitle: '03 — PRO',
     kicker: '',
   },
   {
     key: 'projets',
     title: 'Projets sélectionnés',
-    subtitle: '03 — PORTFOLIO',
+    subtitle: '04 — PORTFOLIO',
     kicker: '',
   },
   {
     key: 'apropos',
     title: 'À propos',
-    subtitle: '04 — PROFIL',
+    subtitle: '05 — PROFIL',
     kicker: '',
   },
   {
@@ -46,3 +52,12 @@ export const defaultSections = [
     kicker: 'Ouvert aux stages et aux collaborations. Réponse sous 24 h.',
   },
 ]
+
+/**
+ * Pied de page par défaut. Les jetons `{year}`, `{name}`, `{city}` et `{email}`
+ * sont remplacés côté front par les valeurs du profil.
+ */
+export const defaultFooter = {
+  copyright: '© {year} {name}',
+  note: 'Fait à {city} — v2.0',
+}

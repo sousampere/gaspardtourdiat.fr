@@ -62,6 +62,36 @@ adminRouter.put(
   }),
 )
 
+/* ───────────────────────── FOOTER (singleton) ───────────────────────── */
+
+adminRouter.get(
+  '/footer',
+  asyncRoute(async (_req, res) => {
+    const [rows, links] = await Promise.all([
+      query('SELECT copyright, note FROM footer WHERE id = 1'),
+      query('SELECT id, label, url, sort FROM footer_links ORDER BY sort, id'),
+    ])
+    res.json({
+      copyright: rows[0]?.copyright ?? '',
+      note: rows[0]?.note ?? '',
+      links,
+    })
+  }),
+)
+
+adminRouter.put(
+  '/footer',
+  asyncRoute(async (req, res) => {
+    const { copyright = '', note = '' } = req.body || {}
+    await query(
+      `INSERT INTO footer (id, copyright, note) VALUES (1, ?, ?)
+       ON DUPLICATE KEY UPDATE copyright = VALUES(copyright), note = VALUES(note)`,
+      [copyright, note],
+    )
+    ok(res)
+  }),
+)
+
 /* ───────────────────────── GENERIC COLLECTIONS ───────────────────────── */
 
 const collections = {
@@ -69,6 +99,8 @@ const collections = {
   stats: { fields: ['value', 'label'], table: 'stats' },
   services: { fields: ['icon', 'title', 'description'], table: 'services' },
   experience: { fields: ['year', 'title', 'description'], table: 'experience' },
+  experiences: { fields: ['year', 'title', 'description'], table: 'work_experience' },
+  footer_links: { fields: ['label', 'url'], table: 'footer_links' },
   skills: { fields: ['label'], table: 'skills' },
   facts: { fields: ['label', 'value'], table: 'facts' },
 }
@@ -436,13 +468,11 @@ adminRouter.get(
 adminRouter.put(
   '/sections/:key',
   asyncRoute(async (req, res) => {
-    const { title = '', subtitle = '', kicker = '' } = req.body || {}
-    await query('UPDATE sections SET title = ?, subtitle = ?, kicker = ? WHERE `key` = ?', [
-      title,
-      subtitle,
-      kicker,
-      req.params.key,
-    ])
+    const { title = '', subtitle = '', kicker = '', cta_label = '' } = req.body || {}
+    await query(
+      'UPDATE sections SET title = ?, subtitle = ?, kicker = ?, cta_label = ? WHERE `key` = ?',
+      [title, subtitle, kicker, cta_label, req.params.key],
+    )
     ok(res)
   }),
 )

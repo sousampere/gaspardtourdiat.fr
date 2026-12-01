@@ -49,6 +49,18 @@ export const siteFallback = {
     { year: '2025', title: 'Inception & Webserv', description: 'Infra Docker et serveur HTTP maison' },
     { year: '2026', title: 'Recherche de stage', description: 'Systèmes, web ou DevOps' },
   ],
+  workExperience: [
+    { year: '2025', title: 'Stage — développeur web', description: 'Application React & API Node, revue de code et tests' },
+    { year: '2024', title: 'Freelance', description: 'Sites vitrines et automatisations, du design au déploiement' },
+  ],
+  footer: {
+    copyright: '© {year} {name}',
+    note: 'Fait à {city} — v2.0',
+    links: [
+      { label: 'GitHub', href: 'https://github.com/' },
+      { label: 'LinkedIn', href: 'https://linkedin.com/in/' },
+    ],
+  },
   projects: [
     { code: 'PROJ_01', title: 'Minishell', description: 'Interpréteur POSIX en C : parsing, pipes, redirections, builtins et signaux gérés au millimètre.', tags: ['C', 'Shell', '42'], href: '#' },
     { code: 'PROJ_02', title: 'Cub3D', description: 'Moteur raycaster 3D temps réel : textures, collisions et minimap, sans bibliothèque 3D.', tags: ['C', 'Graphics'], href: '#' },
@@ -60,13 +72,15 @@ export const siteFallback = {
   sections: {
     accueil: { title: 'Je construis|des systèmes|fiables & *rapides*', subtitle: '', kicker: '' },
     services: { title: 'Ce que je construis', subtitle: '01 — SERVICES', kicker: '' },
-    parcours: { title: 'Parcours', subtitle: '02 — EXPÉRIENCE', kicker: '' },
-    projets: { title: 'Projets sélectionnés', subtitle: '03 — PORTFOLIO', kicker: '' },
-    apropos: { title: 'À propos', subtitle: '04 — PROFIL', kicker: '' },
+    parcours: { title: 'Parcours', subtitle: '02 — FORMATION', kicker: '' },
+    experiences: { title: 'Expériences', subtitle: '03 — PRO', kicker: '' },
+    projets: { title: 'Projets sélectionnés', subtitle: '04 — PORTFOLIO', kicker: '' },
+    apropos: { title: 'À propos', subtitle: '05 — PROFIL', kicker: '' },
     contact: {
       title: 'Parlons de votre *projet*.',
       subtitle: 'Travaillons ensemble',
       kicker: 'Ouvert aux stages et aux collaborations. Réponse sous 24 h.',
+      ctaLabel: '',
     },
   },
 }

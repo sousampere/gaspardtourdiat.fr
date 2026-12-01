@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import bcrypt from 'bcryptjs'
 import { pool } from './db.js'
 import { env } from './env.js'
-import { defaultSections } from './defaults.js'
+import { defaultSections, defaultFooter } from './defaults.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const schemaPath = path.resolve(__dirname, '../sql/schema.sql')
@@ -55,15 +55,26 @@ async function run() {
     )
 
     // Section titles: insert any missing defaults, never overwrite edited ones.
+    await conn.query(
+      "ALTER TABLE sections ADD COLUMN IF NOT EXISTS cta_label VARCHAR(120) NOT NULL DEFAULT ''",
+    )
     for (let i = 0; i < defaultSections.length; i++) {
       const s = defaultSections[i]
       await conn.query(
         `INSERT INTO sections (\`key\`, title, subtitle, kicker, sort)
          VALUES (?, ?, ?, ?, ?)
-         ON DUPLICATE KEY UPDATE \`key\` = \`key\``,
+         ON DUPLICATE KEY UPDATE sort = VALUES(sort)`,
         [s.key, s.title, s.subtitle, s.kicker, i + 1],
       )
     }
+
+    // Footer texts: created once, then fully owned by the admin.
+    await conn.query(
+      `INSERT INTO footer (id, copyright, note)
+       VALUES (1, ?, ?)
+       ON DUPLICATE KEY UPDATE id = id`,
+      [defaultFooter.copyright, defaultFooter.note],
+    )
 
     // Admin user
     const [existing] = await conn.query('SELECT id FROM admin_users LIMIT 1')
@@ -166,6 +177,38 @@ async function run() {
       console.log('✓ Contenu initial inséré')
     } else {
       console.log('· Contenu déjà présent, seed ignoré')
+    }
+
+    // Expériences pro: seeded once on existing databases too (the table is new).
+    const [work] = await conn.query('SELECT id FROM work_experience LIMIT 1')
+    if (work.length === 0) {
+      const rows = [
+        ['2025', 'Stage — développeur web', 'Application React & API Node, revue de code et tests'],
+        ['2024', 'Freelance', 'Sites vitrines et automatisations, du design au déploiement'],
+      ]
+      for (let i = 0; i < rows.length; i++) {
+        await conn.query('INSERT INTO work_experience (year, title, description, sort) VALUES (?, ?, ?, ?)', [
+          ...rows[i],
+          i + 1,
+        ])
+      }
+      console.log('✓ Expériences pro initialisées')
+    }
+
+    // Footer links: start from the socials + email so nothing looks missing.
+    const [links] = await conn.query('SELECT id FROM footer_links LIMIT 1')
+    if (links.length === 0) {
+      const [profileRow] = await conn.query('SELECT email FROM profile WHERE id = 1 LIMIT 1')
+      const email = profileRow[0]?.email || ''
+      const rows = [['GitHub', 'https://github.com/'], ['LinkedIn', 'https://linkedin.com/in/']]
+      if (email) rows.push(['Email', `mailto:${email}`])
+      for (let i = 0; i < rows.length; i++) {
+        await conn.query('INSERT INTO footer_links (label, url, sort) VALUES (?, ?, ?)', [
+          ...rows[i],
+          i + 1,
+        ])
+      }
+      console.log('✓ Liens de pied de page initialisés')
     }
   } finally {
     conn.release()

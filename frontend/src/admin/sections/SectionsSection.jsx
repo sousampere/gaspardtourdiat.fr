@@ -7,6 +7,7 @@ const LABELS = {
   accueil: 'Accueil (hero)',
   services: 'Services',
   parcours: 'Parcours',
+  experiences: 'Expériences',
   projets: 'Projets',
   apropos: 'À propos',
   contact: 'Contact',
@@ -15,7 +16,8 @@ const LABELS = {
 const HELP = {
   accueil: 'Titre principal du hero.',
   services: 'Titre « Ce que je construis ».',
-  parcours: 'Titre de la timeline.',
+  parcours: 'Titre de la timeline de formation.',
+  experiences: 'Titre de la timeline des expériences pro.',
   projets: 'Titre de la grille de projets.',
   apropos: 'Titre de la section profil.',
   contact: 'Titre du bloc de contact.',
@@ -36,7 +38,12 @@ export default function SectionsSection() {
       await api(`/admin/sections/${row.key}`, {
         method: 'PUT',
         auth: true,
-        body: { title: row.title, subtitle: row.subtitle, kicker: row.kicker },
+        body: {
+          title: row.title,
+          subtitle: row.subtitle,
+          kicker: row.kicker,
+          cta_label: row.cta_label ?? '',
+        },
       })
       toast.show(`Titre « ${LABELS[row.key] || row.key} » enregistré`)
     } catch (e) {
@@ -82,13 +89,22 @@ export default function SectionsSection() {
                 />
               </Field>
               {row.key === 'contact' && (
-                <Field label="Texte secondaire">
-                  <TextInput
-                    value={row.kicker}
-                    onChange={(v) => patch(row.key, { kicker: v })}
-                    placeholder="Ouvert aux stages…"
-                  />
-                </Field>
+                <>
+                  <Field label="Texte secondaire">
+                    <TextInput
+                      value={row.kicker}
+                      onChange={(v) => patch(row.key, { kicker: v })}
+                      placeholder="Ouvert aux stages…"
+                    />
+                  </Field>
+                  <Field label="Texte du bouton (vide = email)">
+                    <TextInput
+                      value={row.cta_label}
+                      onChange={(v) => patch(row.key, { cta_label: v })}
+                      placeholder="Me contacter"
+                    />
+                  </Field>
+                </>
               )}
             </div>
 

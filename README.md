@@ -42,17 +42,22 @@ via `ADMIN_USERNAME` / `ADMIN_PASSWORD`. **À changer en production.**
 Chaque section du site est éditable :
 
 - **Sections** — titres de toutes les sections, avec aperçu live. Syntaxe :
-  `|` pour passer à la ligne, `*texte*` pour la couleur d'accent.
+  `|` pour passer à la ligne, `*texte*` pour la couleur d'accent. Sur le bloc
+  Contact, le texte du bouton est aussi éditable (vide = l'email).
 - **Profil** — nom, monogramme, rôle, école, email, réseaux sociaux et **photo de
   profil** (JPG/PNG/WebP/AVIF, max 3 Mo) affichée dans le cercle du hero ; sans
   photo, le monogramme est utilisé.
 - **Statistiques** — les chiffres sous le hero
 - **Services** — les cartes « Ce que je construis »
-- **Parcours** — la timeline
+- **Parcours** — la timeline de formation (études)
+- **Expériences** — la timeline des expériences professionnelles (stages, emplois),
+  affichée juste sous le Parcours
 - **Projets** — tous les projets du site, avec un **éditeur Markdown + aperçu
   live** pour le README, et un interrupteur visible/épinglé. Un clic sur un
   projet du site ouvre son README dans un panneau latéral.
 - **À propos** — texte, compétences, fiche technique
+- **Pied de page** — textes de gauche/droite et liens libres. Jetons disponibles :
+  `{year}`, `{name}`, `{city}`, `{email}`.
 - **GitHub** — connexion du compte et gestion des dépôts
 
 Tous les écrans écrivent en base via l'API authentifiée (JWT).

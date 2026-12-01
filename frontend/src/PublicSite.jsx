@@ -7,6 +7,7 @@ import Header from './components/Header.jsx'
 import Hero from './components/Hero.jsx'
 import Services from './components/Services.jsx'
 import Resume from './components/Resume.jsx'
+import Experiences from './components/Experiences.jsx'
 import Projects from './components/Projects.jsx'
 import About from './components/About.jsx'
 import Contact from './components/Contact.jsx'
@@ -22,6 +23,7 @@ function sectionsToMap(sections) {
       title: s.title ?? '',
       subtitle: s.subtitle ?? '',
       kicker: s.kicker ?? '',
+      ctaLabel: s.ctaLabel ?? '',
     }
   }
   return map
@@ -33,6 +35,7 @@ function normalize(data) {
     stats: asArray(data.stats),
     services: asArray(data.services),
     experience: asArray(data.experience),
+    workExperience: asArray(data.workExperience),
   }
 }
 
@@ -52,6 +55,13 @@ export default function PublicSite() {
           ...normalize(data),
           profile: { ...siteFallback.profile, ...(data.profile || {}) },
           about: { ...siteFallback.about, ...(data.about || {}) },
+          footer: {
+            ...siteFallback.footer,
+            ...(data.footer || {}),
+            links: asArray(data.footer?.links).length
+              ? asArray(data.footer.links)
+              : asArray(siteFallback.footer.links),
+          },
           sections: sectionsToMap(data.sections),
           projects: [
             ...asArray(data.projects),
@@ -107,6 +117,7 @@ export default function PublicSite() {
         <Hero />
         <Services />
         <Resume />
+        <Experiences />
         <Projects />
         <About />
         <Contact />

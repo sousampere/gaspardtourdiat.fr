@@ -2,9 +2,31 @@ import { Icon } from './Icon.jsx'
 import { TitleText, useSection } from './SectionTitle.jsx'
 import { useSite } from '../SiteContext.js'
 
+/** Replaces {year}/{name}/{city}/{email} with the profile values. */
+function fillTokens(text, vars) {
+  return String(text ?? '').replace(/\{(year|name|city|email)\}/g, (match, key) => vars[key] ?? match)
+}
+
 export default function Contact() {
-  const { profile, sections } = useSite()
+  const { profile, sections, footer } = useSite()
   const section = useSection(sections, 'contact')
+
+  const vars = {
+    year: String(new Date().getFullYear()),
+    name: [profile.firstName, profile.lastName].filter(Boolean).join(' '),
+    city: profile.location?.split(',')[0]?.trim() || 'Paris',
+    email: profile.email || '',
+  }
+
+  const copyright = footer?.copyright?.trim() || '© {year} {name}'
+  const note = footer?.note?.trim() || 'Fait à {city}'
+  const links = footer?.links?.length
+    ? footer.links
+    : [
+        ...(profile.socials || []),
+        ...(profile.email ? [{ label: 'Email', href: `mailto:${profile.email}` }] : []),
+      ]
+  const ctaLabel = section.ctaLabel || profile.email
 
   return (
     <section className="section" id="contact">
@@ -20,21 +42,25 @@ export default function Contact() {
           </h2>
           {section.kicker && <p>{section.kicker}</p>}
           <a className="btn fill" href={`mailto:${profile.email}`}>
-            {profile.email} <Icon name="arrowRight" width="16" height="16" />
+            {ctaLabel} <Icon name="arrowRight" width="16" height="16" />
           </a>
         </div>
 
         <footer className="site-footer">
-          <span>© 2026 {profile.firstName} {profile.lastName}</span>
+          <span>{fillTokens(copyright, vars)}</span>
           <span className="footer-links">
-            {profile.socials.map((s) => (
-              <a key={s.label} href={s.href} target="_blank" rel="noreferrer">
-                {s.label}
+            {links.map((link, i) => (
+              <a
+                key={`${link.label}-${i}`}
+                href={fillTokens(link.href, vars)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {fillTokens(link.label, vars)}
               </a>
             ))}
-            <a href={`mailto:${profile.email}`}>Email</a>
           </span>
-          <span>Fait à {profile.location?.split(',')[0] || 'Paris'} — v2.0</span>
+          <span>{fillTokens(note, vars)}</span>
         </footer>
       </div>
     </section>

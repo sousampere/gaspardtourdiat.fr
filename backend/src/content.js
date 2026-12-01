@@ -100,22 +100,28 @@ export function extractPreview(readme) {
 
 /** Reads all site content in a shape the public front expects (matches src/data/content.js). */
 export async function getSiteContent() {
-  const [profileRows, aboutRows, socials, stats, services, experience, projectRows, skills, facts, sectionRows] =
-    await Promise.all([
-      query('SELECT * FROM profile WHERE id = 1'),
-      query('SELECT * FROM about WHERE id = 1'),
-      query('SELECT label, url FROM socials ORDER BY sort, id'),
-      query('SELECT value, label FROM stats ORDER BY sort, id'),
-      query('SELECT icon, title, description FROM services ORDER BY sort, id'),
-      query('SELECT year, title, description FROM experience ORDER BY sort, id'),
-      getVisibleProjects(),
-      query('SELECT label FROM skills ORDER BY sort, id'),
-      query('SELECT label, `value` FROM facts ORDER BY sort, id'),
-      query('SELECT `key`, title, subtitle, kicker FROM sections ORDER BY sort, id'),
-    ])
+  const [
+    profileRows, aboutRows, socials, stats, services, experience, workExperience,
+    projectRows, skills, facts, sectionRows, footerRows, footerLinks,
+  ] = await Promise.all([
+    query('SELECT * FROM profile WHERE id = 1'),
+    query('SELECT * FROM about WHERE id = 1'),
+    query('SELECT label, url FROM socials ORDER BY sort, id'),
+    query('SELECT value, label FROM stats ORDER BY sort, id'),
+    query('SELECT icon, title, description FROM services ORDER BY sort, id'),
+    query('SELECT year, title, description FROM experience ORDER BY sort, id'),
+    query('SELECT year, title, description FROM work_experience ORDER BY sort, id'),
+    getVisibleProjects(),
+    query('SELECT label FROM skills ORDER BY sort, id'),
+    query('SELECT label, `value` FROM facts ORDER BY sort, id'),
+    query('SELECT `key`, title, subtitle, kicker, cta_label FROM sections ORDER BY sort, id'),
+    query('SELECT copyright, note FROM footer WHERE id = 1'),
+    query('SELECT label, url FROM footer_links ORDER BY sort, id'),
+  ])
 
   const p = profileRows[0] || {}
   const a = aboutRows[0] || {}
+  const f = footerRows[0] || {}
 
   return {
     profile: {
@@ -149,6 +155,16 @@ export async function getSiteContent() {
       title: e.title,
       description: e.description,
     })),
+    workExperience: workExperience.map((e) => ({
+      year: e.year,
+      title: e.title,
+      description: e.description,
+    })),
+    footer: {
+      copyright: f.copyright ?? '',
+      note: f.note ?? '',
+      links: footerLinks.map((l) => ({ label: l.label, href: l.url })),
+    },
     projects: projectRows.map((pr) => ({
       id: pr.id,
       code: pr.code,
@@ -204,8 +220,14 @@ function mergeSections(rows) {
   return defaultSections.map((def) => {
     const row = byKey[def.key]
     return row
-      ? { key: def.key, title: row.title, subtitle: row.subtitle, kicker: row.kicker }
-      : { ...def }
+      ? {
+          key: def.key,
+          title: row.title,
+          subtitle: row.subtitle,
+          kicker: row.kicker,
+          ctaLabel: row.cta_label ?? '',
+        }
+      : { ...def, ctaLabel: '' }
   })
 }
 

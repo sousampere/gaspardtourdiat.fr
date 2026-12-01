@@ -40,7 +40,25 @@ CREATE TABLE IF NOT EXISTS sections (
   title    VARCHAR(255) NOT NULL DEFAULT '',
   subtitle VARCHAR(255) NOT NULL DEFAULT '',
   kicker   VARCHAR(120) NOT NULL DEFAULT '',
+  cta_label VARCHAR(120) NOT NULL DEFAULT '',
   sort     INT NOT NULL DEFAULT 0
+);
+
+-- Pied de page (singleton, id = 1). `{year}`, `{name}`, `{city}` et `{email}`
+-- sont remplacés côté front par les valeurs du profil.
+CREATE TABLE IF NOT EXISTS footer (
+  id        TINYINT UNSIGNED PRIMARY KEY DEFAULT 1,
+  copyright VARCHAR(255) NOT NULL DEFAULT '',
+  note      VARCHAR(255) NOT NULL DEFAULT '',
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- Liens du pied de page (libres : réseaux, mentions, email…).
+CREATE TABLE IF NOT EXISTS footer_links (
+  id    INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  label VARCHAR(80)  NOT NULL,
+  url   VARCHAR(255) NOT NULL,
+  sort  INT NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS socials (
   id       INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -65,6 +83,15 @@ CREATE TABLE IF NOT EXISTS services (
 );
 
 CREATE TABLE IF NOT EXISTS experience (
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  year        VARCHAR(60)  NOT NULL,
+  title       VARCHAR(160) NOT NULL,
+  description VARCHAR(255) NOT NULL DEFAULT '',
+  sort        INT NOT NULL DEFAULT 0
+);
+
+-- Expériences professionnelles (stages, emplois) — la timeline « Expériences ».
+CREATE TABLE IF NOT EXISTS work_experience (
   id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   year        VARCHAR(60)  NOT NULL,
   title       VARCHAR(160) NOT NULL,

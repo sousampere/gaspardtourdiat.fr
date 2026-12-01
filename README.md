@@ -17,16 +17,19 @@ Makefile             raccourcis (sauvegarde/restauration de la base)
 ## Démarrage
 
 ```bash
-make up        # tout démarrer : MariaDB, seed si la base est vide, HTTPS,
-               # API sur :4000 et site sur :5173 (ou https://localhost:5173)
+sudo make up   # tout démarrer : MariaDB, seed si la base est vide, HTTPS,
+               # API sur :4000 et site sur :443 (https://localhost)
 make down      # tout arrêter (les données restent dans le volume)
 make logs      # suivre les logs de l'API et du site
 ```
 
 `make up` installe les dépendances si `node_modules` manque, crée
 `backend/.env` depuis `.env` s'il est absent, et réutilise l'API ou le site s'ils
-tournent déjà sur leur port. `make down` arrête ce qui écoute sur :4000 et :5173,
+tournent déjà sur leur port. `make down` arrête ce qui écoute sur :4000 et :443,
 puis MariaDB.
+
+Le port 443 est privilégié : macOS exige `sudo` (ou un reverse proxy devant
+Vite). Sans certificat, le site est servi en HTTP sur ce même port.
 
 Le front proxifie `/api` vers le backend en dev (voir `frontend/vite.config.js`).
 
@@ -44,13 +47,13 @@ cd frontend && npm run certs   # installe l'autorité locale mkcert + génère l
 La commande installe l'autorité mkcert dans le magasin système/de confiance
 (une promotion d'autorisation macOS peut s'afficher), puis écrit
 `frontend/certs/localhost.pem` et `localhost-key.pem`. Relance `make up` :
-le site est servi en `https://localhost:5173` (et joignable par les autres
+le site est servi en `https://localhost` (port 443 ; joignable par les autres
 appareils du réseau via l'IP locale). Les certificats sont ignorés par git.
 Sans certificat, `npm run dev` continue de servir en HTTP.
 
 **Hôte/IP publique** — renseigne `SITE_HOST` dans `.env` (ex.
 `SITE_HOST=45.145.164.11`) : `make up` l'ajoute au certificat et affiche
-`https://45.145.164.11:5173`. Deux limites à connaître :
+`https://45.145.164.11`. Deux limites à connaître :
 
 - ce certificat n'est **sans alerte que sur une machine où l'autorité mkcert est
   installée** (la tienne). Sur un autre appareil, il faudra y installer

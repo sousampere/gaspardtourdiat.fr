@@ -14,7 +14,9 @@ SHELL := /bin/sh
 BACKUP_DIR ?= backups
 DB_SERVICE ?= db
 API_PORT ?= 4000
-WEB_PORT ?= 5173
+# Le site est servi en HTTPS sur 443. Un port < 1024 est privilégié : sur macOS
+# il faut lancer `sudo make up` (ou placer un reverse proxy devant).
+WEB_PORT ?= 443
 CONTAINER ?= portfolio-db
 BACKEND_DIR ?= backend
 FRONTEND_DIR ?= frontend
@@ -171,10 +173,13 @@ _api:
 
 # Lance le site (HTTPS si certificat, sinon HTTP) et attend qu'il réponde.
 _web:
+	@if [ "$(WEB_PORT)" -lt 1024 ] && [ "$$(id -u)" != "0" ]; then \
+	  echo "  ⚠ Port $(WEB_PORT) privilégié : 'sudo make up' requis (ou reverse proxy)."; \
+	fi
 	@if lsof -nP -iTCP:$(WEB_PORT) -sTCP:LISTEN >/dev/null 2>&1; then \
 	  echo "✓ Site déjà en écoute sur :$(WEB_PORT)"; \
 	else \
-	  (cd $(FRONTEND_DIR) && nohup npm run dev > ../$(DEV_DIR)/web.log 2>&1 &); \
+	  (cd $(FRONTEND_DIR) && WEB_PORT=$(WEB_PORT) nohup npm run dev > ../$(DEV_DIR)/web.log 2>&1 &); \
 	  printf "→ Démarrage du site"; \
 	  n=0; until curl -sfk https://localhost:$(WEB_PORT)/ >/dev/null 2>&1 || curl -sf http://localhost:$(WEB_PORT)/ >/dev/null 2>&1; do \
 	    n=$$((n+1)); [ $$n -gt $(START_TIMEOUT) ] && { echo " ✗"; tail -n 20 $(DEV_DIR)/web.log; exit 1; }; \

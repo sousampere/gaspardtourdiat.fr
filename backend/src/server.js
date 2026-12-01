@@ -12,7 +12,9 @@ const app = express()
 
 app.use(
   cors({
-    origin: env.isProd ? true : [env.corsOrigin, 'http://localhost:5173'],
+    origin: env.isProd
+      ? true
+      : [env.corsOrigin, 'https://localhost', 'https://localhost:443', 'http://localhost:5173'],
     credentials: false,
   }),
 )

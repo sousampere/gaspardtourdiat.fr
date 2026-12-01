@@ -23,5 +23,11 @@ design/
 # Uploads
 backend/uploads/
 
+# Certificats TLS locaux (mkcert — voir `npm run certs` dans frontend/)
+frontend/certs/
+
+# Logs / PID des serveurs de dev lancés par `make up`
+.dev/
+
 # Database backups (make backup)
 backups/

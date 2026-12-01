@@ -17,16 +17,36 @@ Makefile             raccourcis (sauvegarde/restauration de la base)
 ## Démarrage
 
 ```bash
-cp .env.example .env          # puis éditer si besoin (JWT_SECRET, admin…)
-cp .env.example backend/.env
-
-docker compose up -d db       # MariaDB sur :3306
-
-cd backend && npm install && npm run seed && npm start   # API sur :4000
-cd frontend && npm install && npm run dev                # site sur :5173
+make up        # tout démarrer : MariaDB, seed si la base est vide, HTTPS,
+               # API sur :4000 et site sur :5173 (ou https://localhost:5173)
+make down      # tout arrêter (les données restent dans le volume)
+make logs      # suivre les logs de l'API et du site
 ```
 
+`make up` installe les dépendances si `node_modules` manque, crée
+`backend/.env` depuis `.env` s'il est absent, et réutilise l'API ou le site s'ils
+tournent déjà sur leur port. `make down` arrête ce qui écoute sur :4000 et :5173,
+puis MariaDB.
+
 Le front proxifie `/api` vers le backend en dev (voir `frontend/vite.config.js`).
+
+### HTTPS local (sans alerte)
+
+Le serveur Vite écoute sur le réseau local (`host: true`) et passe en HTTPS dès
+qu'un certificat est présent dans `frontend/certs/`. `make up` s'en occupe
+automatiquement au premier lancement (installe l'autorité locale mkcert —
+macOS demande le mot de passe — puis génère le certificat). Pour le faire seul :
+
+```bash
+cd frontend && npm run certs   # installe l'autorité locale mkcert + génère le cert
+```
+
+La commande installe l'autorité mkcert dans le magasin système/de confiance
+(une promotion d'autorisation macOS peut s'afficher), puis écrit
+`frontend/certs/localhost.pem` et `localhost-key.pem`. Relance `make up` :
+le site est servi en `https://localhost:5173` (et joignable par les autres
+appareils du réseau via l'IP locale). Les certificats sont ignorés par git.
+Sans certificat, `npm run dev` continue de servir en HTTP.
 
 ## Pages
 

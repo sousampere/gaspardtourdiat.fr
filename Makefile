@@ -1,5 +1,5 @@
 # ─────────────────────────────────────────────────────────────
-#  Portfolio — base de données : démarrage et sauvegardes
+#  Portfolio — base de données : démarrage et sauvegardes (make up démarre tout)
 #
 #  make up                démarre MariaDB (docker compose up -d)
 #  make down              arrête MariaDB (les données restent dans le volume)
@@ -12,7 +12,14 @@
 SHELL := /bin/sh
 BACKUP_DIR ?= backups
 DB_SERVICE ?= db
+API_PORT ?= 4000
+WEB_PORT ?= 5173
 CONTAINER ?= portfolio-db
+BACKEND_DIR ?= backend
+FRONTEND_DIR ?= frontend
+DEV_DIR ?= .dev
+START_TIMEOUT ?= 60
+CERT_FILE := $(FRONTEND_DIR)/certs/localhost.pem
 
 # Le conteneur MariaDB porte déjà les identifiants (MARIADB_USER / _PASSWORD /
 # _DATABASE) : on s'en sert pour ne jamais écrire le mot de passe dans un argv
@@ -28,23 +35,24 @@ STAMP := $(shell date +%Y%m%d-%H%M%S)
 BACKUP_FILE := $(BACKUP_DIR)/portfolio-$(STAMP).sql
 FILE ?=
 
-.PHONY: up down backup load backups help
+.PHONY: up down logs backup load backups help \
+        _base _env _deps _seed _certs _api _web _stop-servers
 
 help:
-	@echo "make up                Démarre MariaDB"
-	@echo "make down              Arrête MariaDB (volume conservé)"
+	@echo "make up                Démarre tout (MariaDB, seed, HTTPS, API, site)"
+	@echo "make down              Arrête tout (volume de données conservé)"
+	@echo "make logs              Suit les logs de l'API et du site"
 	@echo "make backup            Sauvegarde la base dans $(BACKUP_DIR)/portfolio-<date>.sql"
 	@echo "make load              Restaure la sauvegarde la plus récente"
 	@echo "make load FILE=…       Restaure un fichier précis"
 	@echo "make backups           Liste les sauvegardes"
 
-up:
-	@docker compose up -d
-	@echo "→ Attente de la base…"
-	@until [ "$$(docker inspect -f '{{.State.Health.Status}}' $(CONTAINER) 2>/dev/null)" = "healthy" ]; do sleep 1; done
-	@echo "✓ MariaDB prête"
+up: _base _env _deps _seed _certs _api _web
+	@echo ""
+	@if [ -f $(CERT_FILE) ]; then echo "✓ Site prêt → https://localhost:$(WEB_PORT)  ·  API :$(API_PORT)"; else echo "✓ Site prêt → http://localhost:$(WEB_PORT)  ·  API :$(API_PORT)"; fi
+	@echo "  Logs : make logs  ·  Arrêt : make down"
 
-down:
+down: _stop-servers
 	@docker compose down
 	@echo "✓ MariaDB arrêtée (les données restent dans le volume)"
 
@@ -72,6 +80,91 @@ load: _pre-load
 _pre-load: backup
 	@cp "$(BACKUP_FILE)" "$(BACKUP_DIR)/pre-load-$(STAMP).sql"
 	@echo "  (état précédent conservé dans $(BACKUP_DIR)/pre-load-$(STAMP).sql)"
+
+# Démarre MariaDB puis attend l'état healthy.
+_base:
+	@docker compose up -d
+	@echo "→ Attente de la base…"
+	@until [ "$$(docker inspect -f '{{.State.Health.Status}}' $(CONTAINER) 2>/dev/null)" = "healthy" ]; do sleep 1; done
+	@echo "✓ MariaDB prête"
+
+_env:
+	@if [ ! -f $(BACKEND_DIR)/.env ]; then \
+	  if [ -f .env ]; then cp .env $(BACKEND_DIR)/.env; else cp .env.example $(BACKEND_DIR)/.env; fi; \
+	  echo "✓ $(BACKEND_DIR)/.env créé"; \
+	fi
+
+_deps:
+	@[ -d $(BACKEND_DIR)/node_modules ] || (cd $(BACKEND_DIR) && npm install)
+	@[ -d $(FRONTEND_DIR)/node_modules ] || (cd $(FRONTEND_DIR) && npm install)
+
+# Initialise la base seulement si elle est vide (le seed est idempotent, mais on
+# évite de réécrire le schéma à chaque démarrage).
+_seed:
+	@count=$$(docker compose exec -T $(DB_SERVICE) sh -c \
+	  'mariadb --user="$$MARIADB_USER" --password="$$MARIADB_PASSWORD" "$$MARIADB_DATABASE" \
+	   -N -B -e "SELECT COUNT(*) FROM admin_users"' 2>/dev/null || true); \
+	if [ -z "$$count" ] || [ "$$count" = "0" ]; then \
+	  echo "→ Initialisation de la base (seed)…"; \
+	  (cd $(BACKEND_DIR) && npm run seed) || exit 1; \
+	else \
+	  echo "✓ Base déjà initialisée"; \
+	fi
+
+# Certificat de confiance (mkcert) → HTTPS sans alerte navigateur. Non bloquant :
+# sans mkcert, le site reste simplement en HTTP.
+_certs:
+	@if [ -f $(CERT_FILE) ]; then \
+	  echo "✓ Certificat HTTPS présent"; \
+	elif command -v mkcert >/dev/null 2>&1; then \
+	  echo "→ Génération du certificat HTTPS local (mkcert)…"; \
+	  (cd $(FRONTEND_DIR) && npm run certs) || echo "  ⚠ Échec — le site restera en HTTP"; \
+	else \
+	  echo "  (mkcert absent — site en HTTP ; 'brew install mkcert' pour HTTPS)"; \
+	fi
+
+# Lance l'API en arrière-plan (log dans .dev/) et attend qu'elle réponde.
+_api:
+	@mkdir -p $(DEV_DIR)
+	@if lsof -nP -iTCP:$(API_PORT) -sTCP:LISTEN >/dev/null 2>&1; then \
+	  echo "✓ API déjà en écoute sur :$(API_PORT)"; \
+	else \
+	  (cd $(BACKEND_DIR) && nohup npm run dev > ../$(DEV_DIR)/api.log 2>&1 &); \
+	  printf "→ Démarrage de l'API"; \
+	  n=0; until curl -sf http://localhost:$(API_PORT)/api/health >/dev/null 2>&1; do \
+	    n=$$((n+1)); [ $$n -gt $(START_TIMEOUT) ] && { echo " ✗"; tail -n 20 $(DEV_DIR)/api.log; exit 1; }; \
+	    printf "."; sleep 1; \
+	  done; \
+	  echo " ✓"; \
+	fi
+
+# Lance le site (HTTPS si certificat, sinon HTTP) et attend qu'il réponde.
+_web:
+	@if lsof -nP -iTCP:$(WEB_PORT) -sTCP:LISTEN >/dev/null 2>&1; then \
+	  echo "✓ Site déjà en écoute sur :$(WEB_PORT)"; \
+	else \
+	  (cd $(FRONTEND_DIR) && nohup npm run dev > ../$(DEV_DIR)/web.log 2>&1 &); \
+	  printf "→ Démarrage du site"; \
+	  n=0; until curl -sfk https://localhost:$(WEB_PORT)/ >/dev/null 2>&1 || curl -sf http://localhost:$(WEB_PORT)/ >/dev/null 2>&1; do \
+	    n=$$((n+1)); [ $$n -gt $(START_TIMEOUT) ] && { echo " ✗"; tail -n 20 $(DEV_DIR)/web.log; exit 1; }; \
+	    printf "."; sleep 1; \
+	  done; \
+	  echo " ✓"; \
+	fi
+
+# Arrête les serveurs de dev lancés par `make up` (par PID puis port).
+_stop-servers:
+	@for port in $(API_PORT) $(WEB_PORT); do \
+	  pids=$$(lsof -nP -iTCP:$$port -sTCP:LISTEN -t 2>/dev/null); \
+	  for pid in $$pids; do \
+	    for child in $$(pgrep -P $$pid 2>/dev/null); do kill $$child 2>/dev/null; done; \
+	    kill $$pid 2>/dev/null; \
+	  done; \
+	done
+	@echo "✓ API et site arrêtés"
+
+logs:
+	@tail -n 40 -f $(DEV_DIR)/api.log $(DEV_DIR)/web.log
 
 backups:
 	@ls -lh $(BACKUP_DIR)/*.sql 2>/dev/null | awk '{print $$5 "\t" $$9}' || echo "Aucune sauvegarde dans $(BACKUP_DIR)/"

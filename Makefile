@@ -1,6 +1,8 @@
 # ─────────────────────────────────────────────────────────────
-#  Portfolio — sauvegarde / restauration du contenu édité dans l'admin
+#  Portfolio — base de données : démarrage et sauvegardes
 #
+#  make up                démarre MariaDB (docker compose up -d)
+#  make down              arrête MariaDB (les données restent dans le volume)
 #  make backup            dump complet de la base → backups/portfolio-<date>.sql
 #  make load              restaure la sauvegarde la plus récente
 #  make load FILE=…       restaure un fichier précis
@@ -10,6 +12,7 @@
 SHELL := /bin/sh
 BACKUP_DIR ?= backups
 DB_SERVICE ?= db
+CONTAINER ?= portfolio-db
 
 # Le conteneur MariaDB porte déjà les identifiants (MARIADB_USER / _PASSWORD /
 # _DATABASE) : on s'en sert pour ne jamais écrire le mot de passe dans un argv
@@ -25,13 +28,25 @@ STAMP := $(shell date +%Y%m%d-%H%M%S)
 BACKUP_FILE := $(BACKUP_DIR)/portfolio-$(STAMP).sql
 FILE ?=
 
-.PHONY: backup load backups help
+.PHONY: up down backup load backups help
 
 help:
+	@echo "make up                Démarre MariaDB"
+	@echo "make down              Arrête MariaDB (volume conservé)"
 	@echo "make backup            Sauvegarde la base dans $(BACKUP_DIR)/portfolio-<date>.sql"
 	@echo "make load              Restaure la sauvegarde la plus récente"
 	@echo "make load FILE=…       Restaure un fichier précis"
 	@echo "make backups           Liste les sauvegardes"
+
+up:
+	@docker compose up -d
+	@echo "→ Attente de la base…"
+	@until [ "$$(docker inspect -f '{{.State.Health.Status}}' $(CONTAINER) 2>/dev/null)" = "healthy" ]; do sleep 1; done
+	@echo "✓ MariaDB prête"
+
+down:
+	@docker compose down
+	@echo "✓ MariaDB arrêtée (les données restent dans le volume)"
 
 backup:
 	@mkdir -p $(BACKUP_DIR)

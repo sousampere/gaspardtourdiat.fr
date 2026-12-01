@@ -100,6 +100,8 @@ et les collections `socials`, `stats`, `services`, `experience`,
 Tout ce qui est édité dans l'admin vit en base. Deux commandes suffisent :
 
 ```sh
+make up                 # démarre MariaDB et attend qu'elle soit prête
+make down               # arrête MariaDB (le volume de données est conservé)
 make backup             # backups/portfolio-<date>.sql (dump complet)
 make load               # restaure la sauvegarde la plus récente
 make load FILE=backups/portfolio-20260101-120000.sql

@@ -99,7 +99,11 @@ Chaque section du site est éditable :
   profil** (JPG/PNG/WebP/AVIF, max 3 Mo) affichée dans le cercle du hero ; sans
   photo, le monogramme est utilisé.
 - **Statistiques** — les chiffres sous le hero
-- **Services** — les cartes « Ce que je construis »
+- **Services** — les cartes « Ce que je construis ». L'icône est le nom d'une
+  icône [Lucide](https://lucide.dev/icons) (ex. `server`, `shield`, `rocket`,
+  `database`, `cloud`). Parcours la bibliothèque sur lucide.dev/icons et copie
+  le nom ; un nom inconnu est signalé dans l'admin. `github` et `linkedin`
+  restent disponibles comme marques intégrées.
 - **Parcours** — la timeline de formation (études). Chaque ligne accepte un
   **lien** : la ligne devient cliquable et la flèche s'affiche ; sans lien, pas
   de flèche.

@@ -14,6 +14,19 @@ const hasCerts = fs.existsSync(certFile) && fs.existsSync(keyFile)
 
 export default defineConfig({
   plugins: [react()],
+  build: {
+    rollupOptions: {
+      output: {
+        // Le registre dynamique Lucide produit ~2500 mini-fichiers d'icônes.
+        // On les regroupe dans un seul dossier/chunk pour éviter des milliers de
+        // requêtes et de fichiers à déployer.
+        manualChunks(id) {
+          if (id.includes('lucide-react') && id.includes('icons')) return 'lucide-icons'
+          return undefined
+        },
+      },
+    },
+  },
   server: {
     host: true, // écoute sur 0.0.0.0 → joignable depuis le réseau local
     port: Number(process.env.WEB_PORT || 5173),

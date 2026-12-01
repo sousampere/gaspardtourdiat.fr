@@ -1,107 +1,121 @@
-export function Icon({ name, ...props }) {
-  const common = {
-    viewBox: '0 0 24 24',
-    fill: 'none',
-    stroke: 'currentColor',
-    strokeWidth: 1.6,
-    strokeLinecap: 'round',
-    strokeLinejoin: 'round',
-    ...props,
-  }
+import { lazy, Suspense } from 'react'
+import { ArrowUpRight, ArrowRight, ArrowDown, Menu, X, Shield, Rocket, Code, Server, Globe, Box } from 'lucide-react'
 
-  switch (name) {
-    case 'server':
-      return (
-        <svg {...common}>
-          <rect x="3" y="4" width="18" height="6" rx="1.5" />
-          <rect x="3" y="14" width="18" height="6" rx="1.5" />
-          <path d="M7 7h.01M7 17h.01" />
-        </svg>
-      )
-    case 'globe':
-      return (
-        <svg {...common}>
-          <circle cx="12" cy="12" r="8.5" />
-          <path d="M3.5 12h17M12 3.5c2.4 2.3 3.8 5.3 3.8 8.5S14.4 18.2 12 20.5c-2.4-2.3-3.8-5.3-3.8-8.5S9.6 5.8 12 3.5z" />
-        </svg>
-      )
-    case 'box':
-      return (
-        <svg {...common}>
-          <path d="M20 8.5 12 3 4 8.5v7L12 21l8-5.5z" />
-          <path d="m4 8.5 8 5 8-5M12 13.5V21" />
-        </svg>
-      )
-    case 'shield':
-      return (
-        <svg {...common}>
-          <path d="M12 2.4 5 5v5.6c0 4.2 2.9 8 7 9.2 4.1-1.2 7-5 7-9.2V5l-7-2.6z" />
-          <rect x="9" y="10" width="6" height="5" rx="1" />
-          <path d="M10.2 10V8.6a1.8 1.8 0 0 1 3.6 0V10" />
-        </svg>
-      )
-    case 'deploy':
-      return (
-        <svg {...common}>
-          <path d="M12 3v9" />
-          <path d="m8 8 4 4 4-4" />
-          <path d="M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4" />
-        </svg>
-      )
-    case 'code':
-      return (
-        <svg {...common}>
-          <path d="m8 8-4 4 4 4" />
-          <path d="m16 8 4 4-4 4" />
-          <path d="m13 6-2 12" />
-        </svg>
-      )
-    case 'arrow':
-      return (
-        <svg {...common}>
-          <path d="M7 17 17 7M8 7h9v9" />
-        </svg>
-      )
-    case 'arrowRight':
-      return (
-        <svg {...common}>
-          <path d="M5 12h14M13 6l6 6-6 6" />
-        </svg>
-      )
-    case 'arrowDown':
-      return (
-        <svg {...common}>
-          <path d="M12 5v14M6 13l6 6 6-6" />
-        </svg>
-      )
-    // Brand marks: filled glyphs, no stroke (the `common` outline style is off).
-    case 'github':
-      return (
-        <svg viewBox="0 0 24 24" fill="currentColor" stroke="none" {...props}>
-          <path d="M12 .5C5.73.5.5 5.73.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.54-3.88-1.54-.53-1.34-1.3-1.7-1.3-1.7-1.06-.72.08-.7.08-.7 1.17.08 1.79 1.2 1.79 1.2 1.04 1.79 2.73 1.27 3.4.97.1-.76.4-1.27.73-1.56-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .96-.31 3.15 1.18a10.9 10.9 0 0 1 5.74 0c2.19-1.49 3.15-1.18 3.15-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.4-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5Z" />
-        </svg>
-      )
-    case 'linkedin':
-      return (
-        <svg viewBox="0 0 24 24" fill="currentColor" stroke="none" {...props}>
-          <path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9h4v12H3V9Zm6.5 0H13v1.71h.05c.49-.9 1.7-1.85 3.5-1.85 3.74 0 4.43 2.4 4.43 5.52V21h-4v-5.75c0-1.37-.02-3.13-1.94-3.13-1.94 0-2.24 1.48-2.24 3.02V21h-4V9Z" />
-        </svg>
-      )
-    case 'menu':
-      return (
-        <svg {...common}>
-          <path d="M4 7h16M4 12h16M4 17h16" />
-        </svg>
-      )
-    case 'close':
-      return (
-        <svg {...common}>
-          <path d="M6 6l12 12M18 6 6 18" />
-        </svg>
-      )
-    default:
-      return null
-  }
+// Icônes : bibliothèque Lucide (https://lucide.dev/icons). Les noms s'écrivent
+// en kebab-case (`server`, `shield`, `arrow-up-right`…). Les icônes de l'app sont
+// importées directement ; un nom saisi dans l'admin est résolu via le registre
+// Lucide, chargé à la demande (DynamicLucide) pour ne pas alourdir le site.
+const DynamicLucide = lazy(() => import('./DynamicLucide.jsx'))
+
+// Icônes : bibliothèque Lucide (https://lucide.dev/icons), en kebab-case
+// (`server`, `shield`, `arrow-up-right`…). Tout nom Lucide est accepté.
+//
+// Anciens noms utilisés dans le code / en base → noms Lucide équivalents.
+const ALIASES = {
+  arrow: 'arrow-up-right',
+  arrowRight: 'arrow-right',
+  arrowDown: 'arrow-down',
+  close: 'x',
+  deploy: 'rocket',
+}
+
+// Rendu synchrone pour les icônes qui font partie de l'interface elle-même.
+const EAGER = {
+  'arrow-up-right': ArrowUpRight,
+  'arrow-right': ArrowRight,
+  'arrow-down': ArrowDown,
+  'menu': Menu,
+  'x': X,
+  // Icônes du hero (statiques) et réglages par défaut : évite de charger le
+  // registre pour rien. Tout autre nom Lucide passe par le registre dynamique.
+  'shield': Shield,
+  'rocket': Rocket,
+  'code': Code,
+  'server': Server,
+  'globe': Globe,
+  'box': Box,
+}
+
+// Suggestions proposées dans l'admin (n'importe quelle icône Lucide reste valide).
+export const SERVICE_ICONS = ['server', 'globe', 'box', 'shield', 'rocket', 'code']
+
+function toKebab(name) {
+  return String(name || '')
+    .trim()
+    .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
+    .replace(/[\s_]+/g, '-')
+    .toLowerCase()
+}
+
+/** Nom de fichier Lucide correspondant à un nom saisi (alias inclus). */
+export function resolveIconName(name) {
+  return ALIASES[name] || toKebab(name)
+}
+
+// Vrai si le nom correspond à une icône existante (Lucide ou marque intégrée).
+// `known` est fourni par le registre chargé dans l'admin (DynamicLucide).
+export function isKnownIcon(name, known) {
+  return name === 'github' || name === 'linkedin' || Boolean(known && known.includes(resolveIconName(name)))
+}
+
+// Marques absentes de Lucide (v1 a retiré les logos de marque).
+function GithubMark({ width = 24, height = 24, ...props }) {
+  return (
+    <svg viewBox="0 0 24 24" width={width} height={height} fill="currentColor" stroke="none" {...props}>
+      <path d="M12 .5C5.73.5.5 5.73.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.54-3.88-1.54-.53-1.34-1.3-1.7-1.3-1.7-1.06-.72.08-.7.08-.7 1.17.08 1.79 1.2 1.79 1.2 1.04 1.79 2.73 1.27 3.4.97.1-.76.4-1.27.73-1.56-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .96-.31 3.15 1.18a10.9 10.9 0 0 1 5.74 0c2.19-1.49 3.15-1.18 3.15-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.4-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5Z" />
+    </svg>
+  )
+}
+
+function LinkedinMark({ width = 24, height = 24, ...props }) {
+  return (
+    <svg viewBox="0 0 24 24" width={width} height={height} fill="currentColor" stroke="none" {...props}>
+      <path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9h4v12H3V9Zm6.5 0H13v1.71h.05c.49-.9 1.7-1.85 3.5-1.85 3.74 0 4.43 2.4 4.43 5.52V21h-4v-5.75c0-1.37-.02-3.13-1.94-3.13-1.94 0-2.24 1.48-2.24 3.02V21h-4V9Z" />
+    </svg>
+  )
+}
+
+// Affiché pendant le chargement dynamique et pour un nom inconnu.
+function IconFallback({ width = 24, height = 24 }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={width}
+      height={height}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.6}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      opacity={0.45}
+    >
+      <rect x="3" y="3" width="18" height="18" rx="3" strokeDasharray="3 3" />
+    </svg>
+  )
+}
+
+export function Icon({ name, width, height, strokeWidth = 1.6, ...props }) {
+  if (name === 'github') return <GithubMark width={width} height={height} {...props} />
+  if (name === 'linkedin') return <LinkedinMark width={width} height={height} {...props} />
+
+  const resolved = resolveIconName(name)
+  const Eager = EAGER[resolved]
+  if (Eager) return <Eager width={width} height={height} strokeWidth={strokeWidth} {...props} />
+
+  // Tout autre nom est résolu par le registre Lucide, chargé à la demande. Le
+  // placeholder occupe la même place pendant le chargement (pas de saut visuel).
+  return (
+    <Suspense fallback={<IconFallback width={width} height={height} />}>
+      <DynamicLucide
+        name={resolved}
+        width={width}
+        height={height}
+        strokeWidth={strokeWidth}
+        fallback={() => <IconFallback width={width} height={height} />}
+        {...props}
+      />
+    </Suspense>
+  )
 }
 
 export function LogoMark() {

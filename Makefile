@@ -155,6 +155,14 @@ _certs:
 	else \
 	  echo "  (mkcert absent — site en HTTP ; 'brew install mkcert' pour HTTPS)"; \
 	fi
+	@if [ -f $(CERT_FILE) ]; then \
+	  if security verify-cert -c "$$(mkcert -CAROOT)/rootCA.pem" -p ssl >/dev/null 2>&1; then \
+	    echo "  ✓ autorité mkcert reconnue par macOS"; \
+	  else \
+	    echo "  ⚠ autorité mkcert NON reconnue → le navigateur affichera une alerte."; \
+	    echo "    Lance une fois 'sudo mkcert -install', puis recharge la page."; \
+	  fi; \
+	fi
 
 # Lance l'API en arrière-plan (log dans .dev/) et attend qu'elle réponde.
 _api:

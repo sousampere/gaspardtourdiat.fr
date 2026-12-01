@@ -48,6 +48,18 @@ le site est servi en `https://localhost:5173` (et joignable par les autres
 appareils du réseau via l'IP locale). Les certificats sont ignorés par git.
 Sans certificat, `npm run dev` continue de servir en HTTP.
 
+**Hôte/IP publique** — renseigne `SITE_HOST` dans `.env` (ex.
+`SITE_HOST=45.145.164.11`) : `make up` l'ajoute au certificat et affiche
+`https://45.145.164.11:5173`. Deux limites à connaître :
+
+- ce certificat n'est **sans alerte que sur une machine où l'autorité mkcert est
+  installée** (la tienne). Sur un autre appareil, il faudra y installer
+  `rootCA.pem` (voir `mkcert -CAROOT`) ;
+- pour des visiteurs quelconques, seul un certificat d'une autorité publique
+  (Let's Encrypt) fonctionnera : il faut un nom de domaine et un reverse proxy
+  (Caddy/nginx) devant le site. `make up` sert un serveur de dev, à ne pas
+  exposer tel quel sur Internet.
+
 ### Dépannage : `Access denied for user 'portfolio'@'172.18.0.1'`
 
 MariaDB ne crée les comptes (`portfolio`, `root`…) **qu'au premier démarrage**,

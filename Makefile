@@ -36,6 +36,9 @@ STAMP := $(shell date +%Y%m%d-%H%M%S)
 BACKUP_FILE := $(BACKUP_DIR)/portfolio-$(STAMP).sql
 FILE ?=
 FORCE ?=
+# Hôte/IP public du site, lu dans .env (ex. 45.145.164.11). Vide = localhost.
+# Sert d'entrée supplémentaire au certificat HTTPS et à l'URL affichée.
+SITE_HOST := $(shell sed -n 's/^SITE_HOST=//p' .env 2>/dev/null | tail -n 1)
 
 .PHONY: up down logs clean backup load backups help \
         _base _env _deps _seed _certs _api _web _stop-servers
@@ -52,7 +55,9 @@ help:
 
 up: _base _env _deps _seed _certs _api _web
 	@echo ""
-	@if [ -f $(CERT_FILE) ]; then echo "✓ Site prêt → https://localhost:$(WEB_PORT)  ·  API :$(API_PORT)"; else echo "✓ Site prêt → http://localhost:$(WEB_PORT)  ·  API :$(API_PORT)"; fi
+	@if [ -f $(CERT_FILE) ]; then s=https; else s=http; fi; \
+	if [ -n "$(SITE_HOST)" ]; then extra="  ·  $$s://$(SITE_HOST):$(WEB_PORT)"; else extra=""; fi; \
+	echo "✓ Site prêt → $$s://localhost:$(WEB_PORT)$$extra  ·  API :$(API_PORT)"
 	@echo "  Logs : make logs  ·  Arrêt : make down"
 
 down: _stop-servers
@@ -139,11 +144,12 @@ _seed:
 # Certificat de confiance (mkcert) → HTTPS sans alerte navigateur. Non bloquant :
 # sans mkcert, le site reste simplement en HTTP.
 _certs:
-	@if [ -f $(CERT_FILE) ]; then \
+	@hosts="localhost 127.0.0.1 ::1 $(SITE_HOST)"; \
+	if [ -f $(CERT_FILE) ] && [ "$$(cat $(FRONTEND_DIR)/certs/hosts.txt 2>/dev/null)" = "$$hosts" ]; then \
 	  echo "✓ Certificat HTTPS présent"; \
 	elif command -v mkcert >/dev/null 2>&1; then \
 	  echo "→ Génération du certificat HTTPS local (mkcert)…"; \
-	  (cd $(FRONTEND_DIR) && npm run certs) || echo "  ⚠ Échec — le site restera en HTTP"; \
+	  (cd $(FRONTEND_DIR) && EXTRA_HOSTS="$(SITE_HOST)" npm run certs) || echo "  ⚠ Échec — le site restera en HTTP"; \
 	else \
 	  echo "  (mkcert absent — site en HTTP ; 'brew install mkcert' pour HTTPS)"; \
 	fi

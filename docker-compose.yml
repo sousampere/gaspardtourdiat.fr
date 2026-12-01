@@ -1,0 +1,22 @@
+services:
+  db:
+    image: mariadb:11
+    container_name: portfolio-db
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:-rootpass}
+      MARIADB_DATABASE: ${DB_NAME:-portfolio}
+      MARIADB_USER: ${DB_USER:-portfolio}
+      MARIADB_PASSWORD: ${DB_PASSWORD:-portfolio}
+    ports:
+      - "${DB_PORT:-3306}:3306"
+    volumes:
+      - portfolio_db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  portfolio_db:

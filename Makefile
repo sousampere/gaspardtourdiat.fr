@@ -58,11 +58,14 @@ CADDYFILE ?= /etc/caddy/Caddyfile
 # Sinon : certificat local mkcert et site en HTTPS sur :$(WEB_PORT).
 ifeq ($(strip $(SITE_DOMAIN)),)
 UP_DEPS := _base _env _deps _seed _certs _api _build _web
-STOP_PORTS := $(API_PORT) $(WEB_PORT) $(DEV_PORT)
 else
 UP_DEPS := _base _env _deps _seed _api _build _web _caddy
-STOP_PORTS := $(API_PORT) $(APP_PORT) $(DEV_PORT)
 endif
+
+# Ports que `make down`/`make clean` libèrent, quel que soit le mode : API, site
+# local (:443), site interne Caddy (:$(APP_PORT)) et serveur de dev. On inclut
+# toujours $(WEB_PORT) pour tuer un ancien serveur resté sur 443 avant Caddy.
+STOP_PORTS := $(API_PORT) $(WEB_PORT) $(APP_PORT) $(DEV_PORT)
 
 .PHONY: up dev down logs clean backup load backups help build \
         _base _env _deps _seed _certs _api _build _web _webdev _stop-servers _caddy
@@ -251,7 +254,14 @@ _caddy:
 	@echo "→ Configuration de Caddy pour $(SITE_DOMAIN)…"
 	@sed -e 's|__DOMAIN__|$(SITE_DOMAIN)|g' -e 's|__APP_PORT__|$(APP_PORT)|g' deploy/Caddyfile | sudo tee $(CADDYFILE) >/dev/null
 	@sudo systemctl enable caddy >/dev/null 2>&1 || true
-	@sudo systemctl reload caddy 2>/dev/null || sudo systemctl restart caddy
+	@sudo systemctl reload caddy 2>/dev/null || sudo systemctl restart caddy || { \
+	  echo ""; \
+	  echo "✗ Caddy n'a pas démarré. Un process occupe probablement déjà 80/443 :"; \
+	  sudo lsof -nP -iTCP:80 -sTCP:LISTEN 2>/dev/null; \
+	  sudo lsof -nP -iTCP:443 -sTCP:LISTEN 2>/dev/null; \
+	  echo "  Arrête-le (ex. 'sudo make down', ou 'sudo kill <PID>') puis : sudo systemctl restart caddy"; \
+	  exit 1; \
+	}
 	@echo "✓ Caddy actif — certificat Let's Encrypt émis/renouvelé pour $(SITE_DOMAIN)"
 
 # Sert le site en PROD (build Vite + compression/cache) et attend qu'il réponde.
@@ -295,11 +305,13 @@ _webdev:
 # il tourne alors en root et un `make down` sans sudo ne peut pas le tuer. On
 # vérifie donc les droits AVANT de tuer quoi que ce soit — sinon on laisserait
 # le site debout avec une API morte — et on signale l'échec au lieu de l'avaler.
+# Caddy est ignoré ici : il tourne sous systemd et est arrêté par `make down`.
 _stop-servers:
 	@ports="$(STOP_PORTS)"; \
 	need_root=0; \
 	for port in $$ports; do \
 	  for pid in $$(lsof -nP -iTCP:$$port -sTCP:LISTEN -t 2>/dev/null); do \
+	    case "$$(ps -o comm= -p $$pid 2>/dev/null)" in *caddy*) continue;; esac; \
 	    owner=$$(ps -o user= -p $$pid 2>/dev/null | tr -d ' '); \
 	    if [ "$$owner" != "$$(id -un)" ] && [ "$$(id -u)" != 0 ]; then \
 	      echo "  ⚠ :$$port détenu par '$$owner' (pid $$pid)"; \
@@ -312,6 +324,7 @@ _stop-servers:
 	fi; \
 	for port in $$ports; do \
 	  for pid in $$(lsof -nP -iTCP:$$port -sTCP:LISTEN -t 2>/dev/null); do \
+	    case "$$(ps -o comm= -p $$pid 2>/dev/null)" in *caddy*) continue;; esac; \
 	    for child in $$(pgrep -P $$pid 2>/dev/null); do kill $$child 2>/dev/null || true; done; \
 	    kill $$pid 2>/dev/null || echo "  ⚠ échec de l'arrêt de :$$port (pid $$pid)"; \
 	  done; \

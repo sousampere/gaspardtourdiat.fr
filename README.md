@@ -1,5 +1,7 @@
 # gaspardtourdiat.fr
 
+![Preview](https://github.com/sousampere/sousampere/blob/main/assets/gaspardtourdiat.fr.png?raw=true)
+
 Portfolio personnel de Gaspard T., étudiant à 42 Paris.
 Front React (Vite) + API Node/Express + MariaDB, avec un back-office et une
 intégration GitHub.

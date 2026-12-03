@@ -14,6 +14,8 @@ export const defaultSections = [
     title: 'Je construis|des systèmes|fiables & *rapides*',
     subtitle: '',
     kicker: '',
+    intro:
+      "Étudiant à 42 Paris. Je développe des logiciels robustes et sécurisés, du bas niveau en C jusqu'aux interfaces web en React. Code propre, performance mesurée, zéro compromis.",
   },
   {
     key: 'services',

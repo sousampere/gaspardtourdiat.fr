@@ -59,6 +59,10 @@ async function run() {
     await conn.query(
       "ALTER TABLE sections ADD COLUMN IF NOT EXISTS cta_label VARCHAR(120) NOT NULL DEFAULT ''",
     )
+    // Message d'accroche du hero (éditable depuis /admin → Sections).
+    await conn.query(
+      "ALTER TABLE sections ADD COLUMN IF NOT EXISTS intro VARCHAR(500) NOT NULL DEFAULT ''",
+    )
     // Timeline rows (études + expériences) can carry an optional link; the
     // arrow is only shown when one is set.
     await conn.query(
@@ -70,10 +74,10 @@ async function run() {
     for (let i = 0; i < defaultSections.length; i++) {
       const s = defaultSections[i]
       await conn.query(
-        `INSERT INTO sections (\`key\`, title, subtitle, kicker, sort)
-         VALUES (?, ?, ?, ?, ?)
+        `INSERT INTO sections (\`key\`, title, subtitle, kicker, intro, sort)
+         VALUES (?, ?, ?, ?, ?, ?)
          ON DUPLICATE KEY UPDATE sort = VALUES(sort)`,
-        [s.key, s.title, s.subtitle, s.kicker, i + 1],
+        [s.key, s.title, s.subtitle, s.kicker, s.intro ?? '', i + 1],
       )
     }
 

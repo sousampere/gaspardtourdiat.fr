@@ -172,27 +172,23 @@ _deps:
 
 # Initialise la base seulement si elle est vide (le seed est idempotent, mais on
 # évite de réécrire le schéma à chaque démarrage).
+# Applique le schéma + migrations, et remplit la base au premier lancement.
+# Le seed est idempotent : le rejouer ne réécrit jamais le contenu édité, il
+# ajoute seulement les colonnes/objets manquants (ex. `sections.intro`).
 _seed:
-	@count=$$(docker compose exec -T $(DB_SERVICE) sh -c \
-	  'mariadb --user="$$MARIADB_USER" --password="$$MARIADB_PASSWORD" "$$MARIADB_DATABASE" \
-	   -N -B -e "SELECT COUNT(*) FROM admin_users"' 2>/dev/null || true); \
-	if [ -z "$$count" ] || [ "$$count" = "0" ]; then \
-	  echo "→ Initialisation de la base (seed)…"; \
-	  n=0; until (cd $(BACKEND_DIR) && npm run seed); do \
-	    n=$$((n+1)); \
-	    [ $$n -ge 3 ] && { \
-	      echo "✗ Le seed a échoué."; \
-	      echo "  « Access denied for user … » = les identifiants DB de .env/backend/.env"; \
-	      echo "  ne correspondent pas au volume MariaDB existant. MariaDB ne crée les"; \
-	      echo "  comptes qu'au premier démarrage : soit remets le mot de passe d'origine,"; \
-	      echo "  soit recrée la base (données perdues) avec 'docker compose down -v'."; \
-	      exit 1; \
-	    }; \
-	    echo "  ← nouvelle tentative dans 2 s…"; sleep 2; \
-	  done; \
-	else \
-	  echo "✓ Base déjà initialisée"; \
-	fi
+	@echo "→ Schéma & migrations (idempotent)…"; \
+	n=0; until (cd $(BACKEND_DIR) && npm run seed); do \
+	  n=$$((n+1)); \
+	  [ $$n -ge 3 ] && { \
+	    echo "✗ Le seed a échoué."; \
+	    echo "  « Access denied for user … » = les identifiants DB de .env/backend/.env"; \
+	    echo "  ne correspondent pas au volume MariaDB existant. MariaDB ne crée les"; \
+	    echo "  comptes qu'au premier démarrage : soit remets le mot de passe d'origine,"; \
+	    echo "  soit recrée la base (données perdues) avec 'docker compose down -v'."; \
+	    exit 1; \
+	  }; \
+	  echo "  ← nouvelle tentative dans 2 s…"; sleep 2; \
+	done
 
 # Certificat de confiance (mkcert) → HTTPS sans alerte navigateur. Non bloquant :
 # sans mkcert, le site reste simplement en HTTP.

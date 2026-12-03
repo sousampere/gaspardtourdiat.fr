@@ -70,7 +70,13 @@ export const siteFallback = {
   // Titres éditables des sections (voir /admin/sections) — `|` = saut de ligne,
   // `*…*` = couleur d'accent.
   sections: {
-    accueil: { title: 'Je construis|des systèmes|fiables & *rapides*', subtitle: '', kicker: '' },
+    accueil: {
+      title: 'Je construis|des systèmes|fiables & *rapides*',
+      subtitle: '',
+      kicker: '',
+      intro:
+        "Étudiant à 42 Paris. Je développe des logiciels robustes et sécurisés, du bas niveau en C jusqu'aux interfaces web en React. Code propre, performance mesurée, zéro compromis.",
+    },
     services: { title: 'Ce que je construis', subtitle: '01 — SERVICES', kicker: '' },
     parcours: { title: 'Parcours', subtitle: '02 — FORMATION', kicker: '' },
     experiences: { title: 'Expériences', subtitle: '03 — PRO', kicker: '' },

@@ -30,9 +30,15 @@ export default function Hero() {
             ))}
           </h1>
           <p className="lead">
-            Étudiant à <b>{profile.school}</b>. Je développe des logiciels robustes et
-            sécurisés, du <b>bas niveau en C</b> jusqu'aux interfaces web en <b>React</b>.
-            Code propre, performance mesurée, zéro compromis.
+            {section.intro?.trim() ? (
+              section.intro
+            ) : (
+              <>
+                Étudiant à <b>{profile.school}</b>. Je développe des logiciels robustes et
+                sécurisés, du <b>bas niveau en C</b> jusqu'aux interfaces web en <b>React</b>.
+                Code propre, performance mesurée, zéro compromis.
+              </>
+            )}
           </p>
           <div className="hero-actions">
             <a className="btn fill" href="#projets">

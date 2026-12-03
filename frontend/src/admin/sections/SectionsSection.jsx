@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api } from '../../lib/api.js'
-import { AdminSection, Button, Field, TextInput, useAsync, Loading, useToast } from '../ui.jsx'
+import { AdminSection, Button, Field, TextInput, TextArea, useAsync, Loading, useToast } from '../ui.jsx'
 import { TitleText } from '../../components/SectionTitle.jsx'
 
 const LABELS = {
@@ -42,6 +42,7 @@ export default function SectionsSection() {
           title: row.title,
           subtitle: row.subtitle,
           kicker: row.kicker,
+          intro: row.intro ?? '',
           cta_label: row.cta_label ?? '',
         },
       })
@@ -81,6 +82,18 @@ export default function SectionsSection() {
                   placeholder="Titre de la section"
                 />
               </Field>
+              {row.key === 'accueil' && (
+                <div className="af-span">
+                  <Field label="Message d'accroche (sous la punchline)">
+                    <TextArea
+                      value={row.intro}
+                      onChange={(v) => patch(row.key, { intro: v })}
+                      rows={3}
+                      placeholder="Étudiant à 42 Paris. Je développe des logiciels…"
+                    />
+                  </Field>
+                </div>
+              )}
               <Field label={row.key === 'contact' ? 'Sur-titre' : 'Libellé (ex. 01 — SERVICES)'}>
                 <TextInput
                   value={row.subtitle}

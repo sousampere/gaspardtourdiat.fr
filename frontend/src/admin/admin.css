@@ -671,6 +671,10 @@
   grid-template-columns: 1.6fr 1fr;
 }
 
+.af-section-fields .af-span {
+  grid-column: 1 / -1;
+}
+
 .af-note {
   border: 1px solid var(--line);
   border-left: 2px solid var(--green3);

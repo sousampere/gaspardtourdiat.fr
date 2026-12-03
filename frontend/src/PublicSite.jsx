@@ -23,6 +23,7 @@ function sectionsToMap(sections) {
       title: s.title ?? '',
       subtitle: s.subtitle ?? '',
       kicker: s.kicker ?? '',
+      intro: s.intro ?? '',
       ctaLabel: s.ctaLabel ?? '',
     }
   }

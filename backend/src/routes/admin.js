@@ -497,10 +497,10 @@ adminRouter.get(
 adminRouter.put(
   '/sections/:key',
   asyncRoute(async (req, res) => {
-    const { title = '', subtitle = '', kicker = '', cta_label = '' } = req.body || {}
+    const { title = '', subtitle = '', kicker = '', intro = '', cta_label = '' } = req.body || {}
     await query(
-      'UPDATE sections SET title = ?, subtitle = ?, kicker = ?, cta_label = ? WHERE `key` = ?',
-      [title, subtitle, kicker, cta_label, req.params.key],
+      'UPDATE sections SET title = ?, subtitle = ?, kicker = ?, intro = ?, cta_label = ? WHERE `key` = ?',
+      [title, subtitle, kicker, intro, cta_label, req.params.key],
     )
     ok(res)
   }),

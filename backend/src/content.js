@@ -114,7 +114,7 @@ export async function getSiteContent() {
     getVisibleProjects(),
     query('SELECT label FROM skills ORDER BY sort, id'),
     query('SELECT label, `value` FROM facts ORDER BY sort, id'),
-    query('SELECT `key`, title, subtitle, kicker, cta_label FROM sections ORDER BY sort, id'),
+    query('SELECT `key`, title, subtitle, kicker, intro, cta_label FROM sections ORDER BY sort, id'),
     query('SELECT copyright, note FROM footer WHERE id = 1'),
     query('SELECT label, url FROM footer_links ORDER BY sort, id'),
   ])
@@ -228,9 +228,10 @@ function mergeSections(rows) {
           title: row.title,
           subtitle: row.subtitle,
           kicker: row.kicker,
+          intro: row.intro ?? '',
           ctaLabel: row.cta_label ?? '',
         }
-      : { ...def, ctaLabel: '' }
+      : { ...def, intro: def.intro ?? '', ctaLabel: '' }
   })
 }
 

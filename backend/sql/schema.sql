@@ -108,6 +108,7 @@ CREATE TABLE IF NOT EXISTS projects (
   title            VARCHAR(160) NOT NULL,
   description      TEXT NOT NULL,
   readme           LONGTEXT NULL,
+  readme_hash      CHAR(64) NULL,
   created_on       DATE NULL,
   preview_url      VARCHAR(512) NULL,
   preview_type     VARCHAR(40)  NULL,

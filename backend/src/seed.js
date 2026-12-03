@@ -32,6 +32,7 @@ async function run() {
     // Projects absorb GitHub repos: README + provenance + visibility.
     const projectColumns = [
       ['readme', "LONGTEXT NULL"],
+      ['readme_hash', 'CHAR(64) NULL'],
       ['created_on', 'DATE NULL'],
       ['preview_url', 'VARCHAR(512) NULL'],
       ['preview_type', 'VARCHAR(40) NULL'],

@@ -51,7 +51,8 @@ export default function GithubSection() {
     try {
       const res = await api('/admin/github/sync', { method: 'POST', auth: true, body: { username } })
       toast.show(
-        `${res.total} dépôts · ${res.created} ajoutés, ${res.refreshed} mis à jour (README inclus)`,
+        `${res.total} dépôts · ${res.created} ajoutés, ${res.refreshed} mis à jour` +
+          (res.readmesUpdated ? `, ${res.readmesUpdated} README actualisé(s)` : ''),
       )
       await load()
     } catch (e) {

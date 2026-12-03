@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { createHash } from 'node:crypto'
 import { query, execute, withTransaction } from '../db.js'
 import { requireAuth } from '../middleware/auth.js'
 import { fetchGithubRepos, fetchReadme } from '../github.js'
@@ -10,6 +11,7 @@ adminRouter.use(requireAuth)
 
 const ok = (res, extra = {}) => res.json({ ok: true, ...extra })
 const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next)
+const sha256 = (text) => createHash('sha256').update(text ?? '', 'utf8').digest('hex')
 
 /* ───────────────────────── PROFILE / ABOUT (singletons) ───────────────────────── */
 
@@ -298,7 +300,11 @@ adminRouter.post(
       return res.status(400).json({ error: 'Ce projet ne vient pas de GitHub.' })
     }
     const readme = await fetchReadme(rows[0].github_full_name, env.github.token)
-    await query('UPDATE projects SET readme = ? WHERE id = ?', [readme, req.params.id])
+    await query('UPDATE projects SET readme = ?, readme_hash = ? WHERE id = ?', [
+      readme,
+      sha256(readme),
+      req.params.id,
+    ])
     ok(res, { readme })
   }),
 )
@@ -341,36 +347,42 @@ adminRouter.post(
 
     let created = 0
     let refreshed = 0
+    let readmesUpdated = 0
 
     await withTransaction(async (conn) => {
       for (const r of repos) {
-        // Read the README from GitHub (best effort: a failure must not abort
-        // the whole sync).
+        // README lu depuis GitHub (best effort : un échec ne doit pas annuler la
+        // synchro). On garde une empreinte du contenu pour détecter ses mises à
+        // jour côté GitHub.
         let readme = ''
+        let readmeOk = false
         try {
           readme = await fetchReadme(r.fullName, token, r.defaultBranch)
+          readmeOk = true
         } catch (e) {
           console.warn('[github] README ignoré :', e.message)
         }
-        const preview = extractPreview(readme)
+        const readmeHash = readmeOk ? sha256(readme) : null
+        const preview = readmeOk ? extractPreview(readme) : null
 
         const [existing] = await conn.execute(
-          'SELECT id, edited FROM projects WHERE github_repo_id = ? LIMIT 1',
+          'SELECT id, edited, readme_hash FROM projects WHERE github_repo_id = ? LIMIT 1',
           [r.repoId],
         )
 
         if (existing.length === 0) {
           await conn.execute(
             `INSERT INTO projects
-               (code, title, description, readme, created_on, preview_url, preview_type, tags, href, source,
+               (code, title, description, readme, readme_hash, created_on, preview_url, preview_type, tags, href, source,
                 github_repo_id, github_full_name, language, stars, forks, is_fork, pushed_at, sort)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'github', ?, ?, ?, ?, ?, ?, ?,
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'github', ?, ?, ?, ?, ?, ?, ?,
                      (SELECT COALESCE(MAX(sort),0)+1 FROM projects p2))`,
             [
               r.isFork ? 'FORK' : 'REPO',
               r.name,
               r.description || 'Aucune description.',
               readme,
+              readmeHash,
               r.createdAt,
               preview?.url ?? null,
               preview?.type ?? null,
@@ -387,19 +399,18 @@ adminRouter.post(
           )
           created++
         } else if (!existing[0].edited) {
-          // Untouched since last sync → refresh metadata and README.
+          // Projet non personnalisé → on rafraîchit tout, README inclus. Si la
+          // lecture du README a échoué, on garde celui déjà stocké (pas d'effacement).
           await conn.execute(
-            `UPDATE projects SET title = ?, description = ?, readme = ?, created_on = ?,
-                    preview_url = ?, preview_type = ?, tags = ?, href = ?,
+            `UPDATE projects SET title = ?, description = ?, created_on = ?,
+                    tags = ?, href = ?,
                     language = ?, stars = ?, forks = ?, is_fork = ?, pushed_at = ?
+                    ${readmeOk ? ', readme = ?, readme_hash = ?, preview_url = ?, preview_type = ?' : ''}
               WHERE id = ?`,
             [
               r.name,
               r.description || 'Aucune description.',
-              readme,
               r.createdAt,
-              preview?.url ?? null,
-              preview?.type ?? null,
               JSON.stringify([r.language, r.isFork ? 'Fork' : null, `${r.stars} ★`].filter(Boolean)),
               r.homepage || r.url,
               r.language,
@@ -407,22 +418,37 @@ adminRouter.post(
               r.forks,
               r.isFork,
               r.pushedAt,
+              ...(readmeOk ? [readme, readmeHash, preview?.url ?? null, preview?.type ?? null] : []),
               existing[0].id,
             ],
           )
           refreshed++
-        }
-        // Edited projects: only the metadata that can't be authored by hand.
-        if (existing.length && existing[0].edited) {
+        } else {
+          // Projet personnalisé : on garde les champs écrits à la main, mais le
+          // README reste suivi. On le met à jour quand GitHub a changé ; la
+          // première fois on enregistre seulement l'empreinte (sans écraser une
+          // édition manuelle du README).
           await conn.execute(
             'UPDATE projects SET stars = ?, forks = ?, pushed_at = ? WHERE id = ?',
             [r.stars, r.forks, r.pushedAt, existing[0].id],
           )
+          if (readmeOk && existing[0].readme_hash === null) {
+            await conn.execute('UPDATE projects SET readme_hash = ? WHERE id = ?', [
+              readmeHash,
+              existing[0].id,
+            ])
+          } else if (readmeOk && readmeHash !== existing[0].readme_hash) {
+            await conn.execute(
+              'UPDATE projects SET readme = ?, readme_hash = ?, preview_url = ?, preview_type = ? WHERE id = ?',
+              [readme, readmeHash, preview?.url ?? null, preview?.type ?? null, existing[0].id],
+            )
+            readmesUpdated++
+          }
         }
       }
     })
 
-    res.json({ ok: true, username, total: repos.length, created, refreshed })
+    res.json({ ok: true, username, total: repos.length, created, refreshed, readmesUpdated })
   }),
 )
 

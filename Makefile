@@ -45,11 +45,30 @@ FORCE ?=
 # Sert d'entrée supplémentaire au certificat HTTPS et à l'URL affichée.
 SITE_HOST := $(shell sed -n 's/^SITE_HOST=//p' .env 2>/dev/null | tail -n 1)
 
+# Domaine public servi par Caddy avec un certificat Let's Encrypt (émis puis
+# renouvelé automatiquement). Vide = certificat local mkcert sur :$(WEB_PORT).
+# Renseigne par ex. SITE_DOMAIN=gaspardtourdiat.fr dans .env.
+SITE_DOMAIN := $(shell sed -n 's/^SITE_DOMAIN=//p' .env 2>/dev/null | tail -n 1)
+# Port interne du site quand Caddy termine le TLS (le site n'occupe plus 80/443).
+APP_PORT ?= 8080
+CADDYFILE ?= /etc/caddy/Caddyfile
+
+# Mode Caddy (SITE_DOMAIN renseigné) : Caddy écoute sur 80/443 et gère le
+# certificat Let's Encrypt ; le site Node passe en HTTP sur 127.0.0.1:$(APP_PORT).
+# Sinon : certificat local mkcert et site en HTTPS sur :$(WEB_PORT).
+ifeq ($(strip $(SITE_DOMAIN)),)
+UP_DEPS := _base _env _deps _seed _certs _api _build _web
+STOP_PORTS := $(API_PORT) $(WEB_PORT) $(DEV_PORT)
+else
+UP_DEPS := _base _env _deps _seed _api _build _web _caddy
+STOP_PORTS := $(API_PORT) $(APP_PORT) $(DEV_PORT)
+endif
+
 .PHONY: up dev down logs clean backup load backups help build \
-        _base _env _deps _seed _certs _api _build _web _webdev _stop-servers
+        _base _env _deps _seed _certs _api _build _web _webdev _stop-servers _caddy
 
 help:
-	@echo "make up                Prod : build du site + serveur, API, MariaDB"
+	@echo "make up                Prod : build + serveur (Caddy/Let's Encrypt si SITE_DOMAIN), API, MariaDB"
 	@echo "make dev               Dev : serveur Vite (hot reload), API, MariaDB"
 	@echo "make down              Arrête tout (volume de données conservé)"
 	@echo "make build             Build du site (frontend/dist) sans démarrer"
@@ -60,14 +79,20 @@ help:
 	@echo "make load FILE=…       Restaure un fichier précis"
 	@echo "make backups           Liste les sauvegardes"
 	@echo ""
-	@echo "Ports : site $(WEB_PORT) (prod) / $(DEV_PORT) (dev) · API $(API_PORT)"
+	@echo "Ports : site $(WEB_PORT) (prod local) · Caddy 80/443 (prod domaine) · API $(API_PORT) · dev $(DEV_PORT)"
 
-# Prod : MariaDB → env → deps → seed → certificat → API → build → serveur statique.
-up: _base _env _deps _seed _certs _api _build _web
+# Prod : MariaDB → env → deps → seed → API → build → site. En mode Caddy, `_caddy`
+# installe/configure Caddy (certificat Let's Encrypt) et le site écoute en HTTP
+# sur 127.0.0.1:$(APP_PORT) ; sinon certificat local mkcert et site sur :$(WEB_PORT).
+up: $(UP_DEPS)
 	@echo ""
-	@if [ -f $(CERT_FILE) ]; then s=https; else s=http; fi; \
-	if [ -n "$(SITE_HOST)" ]; then extra="  ·  $$s://$(SITE_HOST):$(WEB_PORT)"; else extra=""; fi; \
-	echo "✓ Site (prod) prêt → $$s://localhost:$(WEB_PORT)$$extra  ·  API :$(API_PORT)"
+	@if [ -n "$(SITE_DOMAIN)" ]; then \
+	  echo "✓ Site (prod) prêt → https://$(SITE_DOMAIN)  (Caddy · Let's Encrypt)  ·  API :$(API_PORT)"; \
+	else \
+	  if [ -f $(CERT_FILE) ]; then s=https; else s=http; fi; \
+	  if [ -n "$(SITE_HOST)" ]; then extra="  ·  $$s://$(SITE_HOST):$(WEB_PORT)"; else extra=""; fi; \
+	  echo "✓ Site (prod) prêt → $$s://localhost:$(WEB_PORT)$$extra  ·  API :$(API_PORT)"; \
+	fi
 	@echo "  Logs : make logs  ·  Arrêt : make down"
 
 # Dev : MariaDB, API, et serveur Vite avec rechargement à chaud.
@@ -82,6 +107,7 @@ build: _deps
 	@echo "✓ Build → $(FRONTEND_DIR)/dist"
 
 down: _stop-servers
+	@if [ -n "$(SITE_DOMAIN)" ]; then (sudo systemctl stop caddy && echo "✓ Caddy arrêté") 2>/dev/null || true; fi
 	@docker compose down
 	@echo "✓ MariaDB arrêtée (les données restent dans le volume)"
 
@@ -209,18 +235,41 @@ _build:
 	  || { echo " ✗ Échec du build :"; tail -n 30 $(DEV_DIR)/build.log; exit 1; }
 	@echo "✓ Build prêt"
 
+# Installe et configure Caddy (Debian/Ubuntu) pour servir $(SITE_DOMAIN) avec un
+# certificat Let's Encrypt émis ET renouvelé automatiquement. Caddy termine le
+# TLS ; le site Node écoute en HTTP sur 127.0.0.1:$(APP_PORT) (cf. `_web`).
+_caddy:
+	@command -v caddy >/dev/null 2>&1 || { \
+	  echo "→ Installation de Caddy (dépôt officiel)…"; \
+	  sudo apt-get update -qq; \
+	  sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq debian-keyring debian-archive-keyring apt-transport-https curl gnupg; \
+	  curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg; \
+	  curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo tee /etc/apt/sources.list.d/caddy-stable.list >/dev/null; \
+	  sudo apt-get update -qq; \
+	  sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq caddy; \
+	}
+	@echo "→ Configuration de Caddy pour $(SITE_DOMAIN)…"
+	@sed -e 's|__DOMAIN__|$(SITE_DOMAIN)|g' -e 's|__APP_PORT__|$(APP_PORT)|g' deploy/Caddyfile | sudo tee $(CADDYFILE) >/dev/null
+	@sudo systemctl enable caddy >/dev/null 2>&1 || true
+	@sudo systemctl reload caddy 2>/dev/null || sudo systemctl restart caddy
+	@echo "✓ Caddy actif — certificat Let's Encrypt émis/renouvelé pour $(SITE_DOMAIN)"
+
 # Sert le site en PROD (build Vite + compression/cache) et attend qu'il réponde.
+# Mode Caddy : HTTP sur 127.0.0.1:$(APP_PORT) (TLS délégué à Caddy). Sinon :
+# HTTPS local (mkcert) sur $(WEB_PORT).
 _web:
-	@if [ "$(WEB_PORT)" -lt 1024 ] && [ "$$(id -u)" != "0" ]; then \
-	  echo "  ⚠ Port $(WEB_PORT) privilégié : 'sudo make up' requis (ou reverse proxy)."; \
-	fi
-	@if lsof -nP -iTCP:$(WEB_PORT) -sTCP:LISTEN >/dev/null 2>&1; then \
-	  echo "✓ Site déjà en écoute sur :$(WEB_PORT)"; \
+	@if [ -n "$(SITE_DOMAIN)" ]; then host=127.0.0.1; port=$(APP_PORT); tls=off; \
+	else host=0.0.0.0; port=$(WEB_PORT); tls=on; fi; \
+	if [ "$$port" -lt 1024 ] && [ "$$(id -u)" != "0" ] && [ "$$tls" = "on" ]; then \
+	  echo "  ⚠ Port $$port privilégié : 'sudo make up' requis (ou reverse proxy)."; \
+	fi; \
+	if lsof -nP -iTCP:$$port -sTCP:LISTEN >/dev/null 2>&1; then \
+	  echo "✓ Site déjà en écoute sur :$$port"; \
 	else \
-	  (cd $(FRONTEND_DIR) && WEB_PORT=$(WEB_PORT) API_TARGET=http://localhost:$(API_PORT) \
+	  (cd $(FRONTEND_DIR) && HOST=$$host PORT=$$port TLS=$$tls API_TARGET=http://localhost:$(API_PORT) \
 	    nohup npm start > ../$(DEV_DIR)/web.log 2>&1 &); \
 	  printf "→ Démarrage du site (prod)"; \
-	  n=0; until curl -sfk https://localhost:$(WEB_PORT)/ >/dev/null 2>&1 || curl -sf http://localhost:$(WEB_PORT)/ >/dev/null 2>&1; do \
+	  n=0; until curl -sfk https://127.0.0.1:$$port/ >/dev/null 2>&1 || curl -sf http://127.0.0.1:$$port/ >/dev/null 2>&1; do \
 	    n=$$((n+1)); [ $$n -gt $(START_TIMEOUT) ] && { echo " ✗"; tail -n 20 $(DEV_DIR)/web.log; exit 1; }; \
 	    printf "."; sleep 1; \
 	  done; \
@@ -247,7 +296,7 @@ _webdev:
 # vérifie donc les droits AVANT de tuer quoi que ce soit — sinon on laisserait
 # le site debout avec une API morte — et on signale l'échec au lieu de l'avaler.
 _stop-servers:
-	@ports="$(API_PORT) $(WEB_PORT) $(DEV_PORT)"; \
+	@ports="$(STOP_PORTS)"; \
 	need_root=0; \
 	for port in $$ports; do \
 	  for pid in $$(lsof -nP -iTCP:$$port -sTCP:LISTEN -t 2>/dev/null); do \

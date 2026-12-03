@@ -17,28 +17,72 @@ Makefile             raccourcis (sauvegarde/restauration de la base)
 ## Démarrage
 
 ```bash
-sudo make up   # PROD : build du site + serveur statique sur :443, API sur :4000
-make dev       # DEV  : serveur Vite (hot reload) sur :5173, API sur :4000
-sudo make down # tout arrêter (les données restent dans le volume)
+# PROD derrière Caddy + Let's Encrypt (VPS avec domaine) :
+make up        # build + site proxifié par Caddy (80/443), API :4000, MariaDB
+
+# PROD local, sans domaine (certificat mkcert sur :443) :
+sudo make up
+
+# DEV (serveur Vite, hot reload) :
+make dev       # Vite sur :5173, API sur :4000
+
+make down      # tout arrêter (les données restent dans le volume)
 make logs      # suivre les logs de l'API et du site
 make build     # builder le site (frontend/dist) sans rien démarrer
 ```
 
 `make up` (prod) et `make dev` installent les dépendances si `node_modules`
 manque, créent `backend/.env` depuis `.env` s'il est absent, et réutilisent l'API
-ou le site s'ils tournent déjà sur leur port. `make down` arrête ce qui écoute
-sur :4000, :443 et :5173, puis MariaDB. Comme le site prod écoute sur :443
-(port privilégié, lancé en root par `sudo make up`), il faut aussi `sudo` pour
-l'arrêter : `sudo make down`.
+ou le site s'ils tournent déjà sur leur port.
+
+Le mode prod dépend de `.env` :
+
+- **`SITE_DOMAIN` renseigné** (ex. `gaspardtourdiat.fr`) → Caddy écoute sur
+  **80/443** et gère un certificat **Let's Encrypt** valide (émis et renouvelé
+  automatiquement) ; le site Node écoute en interne sur `127.0.0.1:8080`. C'est
+  le mode à utiliser sur le VPS. `make up` peut être lancé **sans `sudo`** : il
+  n'élève les droits que pour installer/configurer Caddy.
+- **`SITE_DOMAIN` vide** → certificat local **mkcert** et site en HTTPS sur
+  `:443` : `sudo make up`.
+
+`make down` arrête ce qui écoute sur `:4000`, le port du site, puis MariaDB (et
+Caddy si `SITE_DOMAIN` est renseigné).
 
 **Ne jamais exposer `make dev` sur Internet** : c'est le serveur de développement
 Vite, qui sert des modules à la volée (des milliers de requêtes, sans
-compression) et sans certificat public. `make up` construit `frontend/dist` puis
-le sert avec `frontend/server.js` (compression brotli/gzip, cache long sur les
-assets hachés, proxy `/api` et `/uploads`) — c'est cette version qu'on déploie.
+compression), sans certificat public — et dont le client HMR provoque des
+avertissements « accès au réseau local » dans le navigateur. `make up` construit
+`frontend/dist` puis le sert avec `frontend/server.js` (compression brotli/gzip,
+cache long sur les assets hachés, proxy `/api` et `/uploads`) — c'est cette
+version qu'on déploie.
 
-Le port 443 est privilégié : macOS exige `sudo` (ou un reverse proxy devant le
-site). Sans certificat, le site est servi en HTTP sur ce même port.
+### HTTPS public (Let's Encrypt / Caddy)
+
+Pour un certificat **valide pour tous les visiteurs, sans warning**, le plus
+simple est [Caddy](https://caddyserver.com) en reverse proxy. Dans `.env` :
+
+```sh
+SITE_DOMAIN=gaspardtourdiat.fr
+```
+
+puis :
+
+```bash
+make up        # installe/configure Caddy, build le site, démarre l'API
+```
+
+Prérequis :
+
+- `gaspardtourdiat.fr` pointe vers le serveur (enregistrement DNS `A`/`AAAA`) ;
+- les ports **80 et 443** sont ouverts côté pare-feu
+  (`sudo ufw allow 80,443/tcp`) ;
+- aucun autre process n'occupe 80/443 (Caddy les prend).
+
+Caddy obtient le certificat auprès de Let's Encrypt au premier appel (challenge
+HTTP-01) puis le **renouvelle tout seul** — rien à mettre en cron. Le fichier
+`deploy/Caddyfile` (copié vers `/etc/caddy/Caddyfile`) définit le reverse proxy
+vers `127.0.0.1:8080`. Pour un sous-domaine `www`, décommenter le bloc `www.`
+dans `deploy/Caddyfile` et créer l'enregistrement DNS correspondant.
 
 Le front proxifie `/api` vers le backend : via Vite en dev (`frontend/vite.config.js`)
 et via `frontend/server.js` en prod.
@@ -68,11 +112,9 @@ Sans certificat, `npm run dev` continue de servir en HTTP.
 - ce certificat n'est **sans alerte que sur une machine où l'autorité mkcert est
   installée** (la tienne). Sur un autre appareil, il faudra y installer
   `rootCA.pem` (voir `mkcert -CAROOT`) ;
-- pour des visiteurs quelconques, seul un certificat d'une autorité publique
-  (Let's Encrypt) fonctionnera : il faut un nom de domaine et un reverse proxy
-  (Caddy/nginx) devant le site. `make up` sert le build de production, mais avec
-  le certificat mkcert il reste à compléter par un certificat public. N'expose
-  jamais `make dev` (serveur Vite) sur Internet.
+- pour des visiteurs quelconques, il faut un **domaine** et un certificat d'une
+  autorité publique : voir la section **HTTPS public (Let's Encrypt / Caddy)**.
+  N'expose jamais `make dev` (serveur Vite) sur Internet.
 
 ### Dépannage : `Access denied for user 'portfolio'@'172.18.0.1'`
 

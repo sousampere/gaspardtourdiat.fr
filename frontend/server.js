@@ -19,8 +19,12 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 const DIST = path.resolve(HERE, 'dist')
 const CERT_DIR = path.resolve(HERE, 'certs')
 
-const PORT = Number(process.env.WEB_PORT || 443)
+const HOST = process.env.HOST || '0.0.0.0'
+const PORT = Number(process.env.PORT || process.env.WEB_PORT || 443)
 const API_TARGET = process.env.API_TARGET || 'http://localhost:4000'
+// TLS=off → HTTP simple (ex. derrière Caddy/nginx qui termine le TLS). Sinon,
+// HTTPS dès qu'un certificat local mkcert est présent dans frontend/certs/.
+const USE_TLS = process.env.TLS !== 'off'
 const CERT_FILE = path.join(CERT_DIR, 'localhost.pem')
 const KEY_FILE = path.join(CERT_DIR, 'localhost-key.pem')
 
@@ -146,7 +150,7 @@ function handler(req, res) {
   })
 }
 
-const hasCerts = fs.existsSync(CERT_FILE) && fs.existsSync(KEY_FILE)
+const hasCerts = USE_TLS && fs.existsSync(CERT_FILE) && fs.existsSync(KEY_FILE)
 const server = hasCerts
   ? https.createServer(
       { cert: fs.readFileSync(CERT_FILE), key: fs.readFileSync(KEY_FILE) },
@@ -154,7 +158,8 @@ const server = hasCerts
     )
   : http.createServer(handler)
 
-server.listen(PORT, () => {
+server.listen(PORT, HOST, () => {
   const scheme = hasCerts ? 'https' : 'http'
-  console.log(`Site (prod) → ${scheme}://localhost:${PORT}  ·  API proxy → ${API_TARGET}`)
+  const shown = HOST === '0.0.0.0' || HOST === '::' ? 'localhost' : HOST
+  console.log(`Site (prod) → ${scheme}://${shown}:${PORT}  ·  API proxy → ${API_TARGET}`)
 })

@@ -1,0 +1,22 @@
+# Reverse proxy de production.
+#
+# Caddy émet puis RENOUVELLE automatiquement le certificat Let's Encrypt de ce
+# domaine — aucune action manuelle, aucun warning navigateur. Prérequis :
+#   - le domaine résout vers le serveur (enregistrement DNS A/AAAA) ;
+#   - les ports 80 et 443 sont ouverts (le 80 sert au challenge HTTP-01 et à la
+#     redirection vers HTTPS).
+#
+# Le site Node écoute en HTTP sur 127.0.0.1:__APP_PORT__ (voir `make up`).
+# Ce fichier est copié vers /etc/caddy/Caddyfile par `make up`, avec __DOMAIN__
+# et __APP_PORT__ substitués — édite la source ici, pas la copie dans /etc.
+
+__DOMAIN__ {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:__APP_PORT__
+}
+
+# Redirection www → domaine apex. À décommenter SI un enregistrement DNS
+# `www.__DOMAIN__` existe (sinon Caddy échoue à obtenir son certificat) :
+# www.__DOMAIN__ {
+# 	redir https://__DOMAIN__{uri} permanent
+# }

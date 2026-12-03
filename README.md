@@ -19,7 +19,7 @@ Makefile             raccourcis (sauvegarde/restauration de la base)
 ```bash
 sudo make up   # PROD : build du site + serveur statique sur :443, API sur :4000
 make dev       # DEV  : serveur Vite (hot reload) sur :5173, API sur :4000
-make down      # tout arrêter (les données restent dans le volume)
+sudo make down # tout arrêter (les données restent dans le volume)
 make logs      # suivre les logs de l'API et du site
 make build     # builder le site (frontend/dist) sans rien démarrer
 ```
@@ -27,7 +27,9 @@ make build     # builder le site (frontend/dist) sans rien démarrer
 `make up` (prod) et `make dev` installent les dépendances si `node_modules`
 manque, créent `backend/.env` depuis `.env` s'il est absent, et réutilisent l'API
 ou le site s'ils tournent déjà sur leur port. `make down` arrête ce qui écoute
-sur :4000, :443 et :5173, puis MariaDB.
+sur :4000, :443 et :5173, puis MariaDB. Comme le site prod écoute sur :443
+(port privilégié, lancé en root par `sudo make up`), il faut aussi `sudo` pour
+l'arrêter : `sudo make down`.
 
 **Ne jamais exposer `make dev` sur Internet** : c'est le serveur de développement
 Vite, qui sert des modules à la volée (des milliers de requêtes, sans
@@ -165,7 +167,7 @@ Tout ce qui est édité dans l'admin vit en base. Deux commandes suffisent :
 ```sh
 make up                 # prod : build + serveur statique (MariaDB, API, site)
 make dev                # dev : serveur Vite avec hot reload
-make down               # arrête tout (le volume de données est conservé)
+sudo make down          # arrête tout (le volume de données est conservé)
 make clean              # supprime la base et son volume → repart de zéro
 make backup             # backups/portfolio-<date>.sql (dump complet)
 make load               # restaure la sauvegarde la plus récente

@@ -242,15 +242,32 @@ _webdev:
 	fi
 
 # Arrête les serveurs lancés par `make up` / `make dev` (par PID puis port).
+# Le site peut écouter sur un port privilégié (443, lancé via `sudo make up`) :
+# il tourne alors en root et un `make down` sans sudo ne peut pas le tuer. On
+# vérifie donc les droits AVANT de tuer quoi que ce soit — sinon on laisserait
+# le site debout avec une API morte — et on signale l'échec au lieu de l'avaler.
 _stop-servers:
-	@for port in $(API_PORT) $(WEB_PORT) $(DEV_PORT); do \
-	  pids=$$(lsof -nP -iTCP:$$port -sTCP:LISTEN -t 2>/dev/null); \
-	  for pid in $$pids; do \
-	    for child in $$(pgrep -P $$pid 2>/dev/null); do kill $$child 2>/dev/null; done; \
-	    kill $$pid 2>/dev/null; \
+	@ports="$(API_PORT) $(WEB_PORT) $(DEV_PORT)"; \
+	need_root=0; \
+	for port in $$ports; do \
+	  for pid in $$(lsof -nP -iTCP:$$port -sTCP:LISTEN -t 2>/dev/null); do \
+	    owner=$$(ps -o user= -p $$pid 2>/dev/null | tr -d ' '); \
+	    if [ "$$owner" != "$$(id -un)" ] && [ "$$(id -u)" != 0 ]; then \
+	      echo "  ⚠ :$$port détenu par '$$owner' (pid $$pid)"; \
+	      need_root=1; \
+	    fi; \
 	  done; \
-	done
-	@echo "✓ API et site arrêtés"
+	done; \
+	if [ $$need_root = 1 ]; then \
+	  echo "✗ Arrêt interrompu — relance avec : sudo make down"; exit 1; \
+	fi; \
+	for port in $$ports; do \
+	  for pid in $$(lsof -nP -iTCP:$$port -sTCP:LISTEN -t 2>/dev/null); do \
+	    for child in $$(pgrep -P $$pid 2>/dev/null); do kill $$child 2>/dev/null || true; done; \
+	    kill $$pid 2>/dev/null || echo "  ⚠ échec de l'arrêt de :$$port (pid $$pid)"; \
+	  done; \
+	done; \
+	echo "✓ API et site arrêtés"
 
 logs:
 	@tail -n 40 -f $(DEV_DIR)/api.log $(DEV_DIR)/web.log

@@ -6,6 +6,7 @@ import { lazy, Suspense } from 'react'
 import ArrowUpRight from 'lucide-react/icons/arrow-up-right'
 import ArrowRight from 'lucide-react/icons/arrow-right'
 import ArrowDown from 'lucide-react/icons/arrow-down'
+import Check from 'lucide-react/icons/check'
 import Menu from 'lucide-react/icons/menu'
 import X from 'lucide-react/icons/x'
 import Shield from 'lucide-react/icons/shield'
@@ -38,6 +39,7 @@ const EAGER = {
   'arrow-up-right': ArrowUpRight,
   'arrow-right': ArrowRight,
   'arrow-down': ArrowDown,
+  'check': Check,
   'menu': Menu,
   'x': X,
   // Icônes du hero (statiques) et réglages par défaut : évite de charger le

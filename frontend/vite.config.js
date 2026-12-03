@@ -15,7 +15,7 @@ const hasCerts = fs.existsSync(certFile) && fs.existsSync(keyFile)
 // Icônes importées individuellement par Icon.jsx (voir EAGER là-bas). Elles
 // doivent rester hors du chunk « lucide-icons » (cf. manualChunks ci-dessous).
 const EAGER_ICONS = new Set([
-  'arrow-up-right', 'arrow-right', 'arrow-down', 'menu', 'x',
+  'arrow-up-right', 'arrow-right', 'arrow-down', 'check', 'menu', 'x',
   'shield', 'rocket', 'code', 'server', 'globe', 'box',
 ])
 

@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Icon } from './Icon.jsx'
 import { TitleText, useSection } from './SectionTitle.jsx'
 import { useSite } from '../SiteContext.js'
@@ -7,9 +8,47 @@ function fillTokens(text, vars) {
   return String(text ?? '').replace(/\{(year|name|city|email)\}/g, (match, key) => vars[key] ?? match)
 }
 
+async function copyToClipboard(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text)
+      return true
+    }
+  } catch {
+    /* fallback below */
+  }
+  try {
+    const area = document.createElement('textarea')
+    area.value = text
+    area.setAttribute('readonly', '')
+    area.style.position = 'fixed'
+    area.style.top = '-9999px'
+    document.body.appendChild(area)
+    area.select()
+    const ok = document.execCommand('copy')
+    document.body.removeChild(area)
+    return ok
+  } catch {
+    return false
+  }
+}
+
 export default function Contact() {
   const { profile, sections, footer } = useSite()
   const section = useSection(sections, 'contact')
+  const [copied, setCopied] = useState(false)
+  const resetTimer = useRef(null)
+
+  useEffect(() => () => clearTimeout(resetTimer.current), [])
+
+  const copyEmail = useCallback(async () => {
+    if (!profile.email) return
+    const ok = await copyToClipboard(profile.email)
+    if (!ok) return
+    setCopied(true)
+    clearTimeout(resetTimer.current)
+    resetTimer.current = setTimeout(() => setCopied(false), 2000)
+  }, [profile.email])
 
   const vars = {
     year: String(new Date().getFullYear()),
@@ -41,9 +80,17 @@ export default function Contact() {
             <TitleText text={section.title} accentClass="accent-cta" />
           </h2>
           {section.kicker && <p>{section.kicker}</p>}
-          <a className="btn fill" href={`mailto:${profile.email}`}>
-            {ctaLabel} <Icon name="arrowRight" width="16" height="16" />
-          </a>
+          <button
+            type="button"
+            className={`btn fill copy-email${copied ? ' is-copied' : ''}`}
+            onClick={copyEmail}
+            disabled={!profile.email}
+            aria-live="polite"
+            title="Copier l'adresse email"
+          >
+            {copied ? 'Copié !' : ctaLabel}
+            <Icon name={copied ? 'check' : 'arrowRight'} width="16" height="16" />
+          </button>
         </div>
 
         <footer className="site-footer">

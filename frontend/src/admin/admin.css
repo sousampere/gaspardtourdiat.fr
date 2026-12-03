@@ -533,6 +533,7 @@
 
 .af-repo-controls {
   display: flex;
+  align-items: center;
   gap: 18px;
   flex-shrink: 0;
 }

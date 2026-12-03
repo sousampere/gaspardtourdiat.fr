@@ -7,6 +7,7 @@ export default function GithubSection() {
   const [repos, setRepos] = useState(null)
   const [username, setUsername] = useState('')
   const [busy, setBusy] = useState(false)
+  const [readmeBusy, setReadmeBusy] = useState(null)
   const [error, setError] = useState(null)
   const [filter, setFilter] = useState('all')
   const toast = useToast()
@@ -59,6 +60,19 @@ export default function GithubSection() {
       toast.show(e.message, 'error')
     } finally {
       setBusy(false)
+    }
+  }
+
+  const refreshReadme = async (repo) => {
+    setReadmeBusy(repo.id)
+    try {
+      await api(`/admin/projects/${repo.id}/reset-readme`, { method: 'POST', auth: true })
+      toast.show(`README de « ${repo.title} » rafraîchi depuis GitHub`)
+      await load()
+    } catch (e) {
+      toast.show(e.message, 'error')
+    } finally {
+      setReadmeBusy(null)
     }
   }
 
@@ -155,6 +169,14 @@ export default function GithubSection() {
               </div>
             </div>
             <div className="af-repo-controls">
+              <Button
+                variant="ghost"
+                onClick={() => refreshReadme(r)}
+                disabled={busy || readmeBusy === r.id}
+                title="Récupérer le README de ce dépôt depuis GitHub"
+              >
+                {readmeBusy === r.id ? '…' : '↻ README'}
+              </Button>
               <label className="af-control">
                 <span>Visible</span>
                 <Toggle

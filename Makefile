@@ -17,6 +17,9 @@ API_PORT ?= 4000
 # Le site est servi en HTTPS sur 443. Un port < 1024 est privilégié : sur macOS
 # il faut lancer `sudo make up` (ou placer un reverse proxy devant).
 WEB_PORT ?= 443
+# Port du serveur de dev (Vite). Distinct du port prod : `make dev` et `make up`
+# n'entrent pas en collision et on ne sert jamais le dev par erreur.
+DEV_PORT ?= 5173
 CONTAINER ?= portfolio-db
 BACKEND_DIR ?= backend
 FRONTEND_DIR ?= frontend
@@ -42,25 +45,41 @@ FORCE ?=
 # Sert d'entrée supplémentaire au certificat HTTPS et à l'URL affichée.
 SITE_HOST := $(shell sed -n 's/^SITE_HOST=//p' .env 2>/dev/null | tail -n 1)
 
-.PHONY: up down logs clean backup load backups help \
-        _base _env _deps _seed _certs _api _web _stop-servers
+.PHONY: up dev down logs clean backup load backups help build \
+        _base _env _deps _seed _certs _api _build _web _webdev _stop-servers
 
 help:
-	@echo "make up                Démarre tout (MariaDB, seed, HTTPS, API, site)"
+	@echo "make up                Prod : build du site + serveur, API, MariaDB"
+	@echo "make dev               Dev : serveur Vite (hot reload), API, MariaDB"
 	@echo "make down              Arrête tout (volume de données conservé)"
+	@echo "make build             Build du site (frontend/dist) sans démarrer"
 	@echo "make clean             Supprime la base et la remet à zéro (volume effacé)"
 	@echo "make logs              Suit les logs de l'API et du site"
 	@echo "make backup            Sauvegarde la base dans $(BACKUP_DIR)/portfolio-<date>.sql"
 	@echo "make load              Restaure la sauvegarde la plus récente"
 	@echo "make load FILE=…       Restaure un fichier précis"
 	@echo "make backups           Liste les sauvegardes"
+	@echo ""
+	@echo "Ports : site $(WEB_PORT) (prod) / $(DEV_PORT) (dev) · API $(API_PORT)"
 
-up: _base _env _deps _seed _certs _api _web
+# Prod : MariaDB → env → deps → seed → certificat → API → build → serveur statique.
+up: _base _env _deps _seed _certs _api _build _web
 	@echo ""
 	@if [ -f $(CERT_FILE) ]; then s=https; else s=http; fi; \
 	if [ -n "$(SITE_HOST)" ]; then extra="  ·  $$s://$(SITE_HOST):$(WEB_PORT)"; else extra=""; fi; \
-	echo "✓ Site prêt → $$s://localhost:$(WEB_PORT)$$extra  ·  API :$(API_PORT)"
+	echo "✓ Site (prod) prêt → $$s://localhost:$(WEB_PORT)$$extra  ·  API :$(API_PORT)"
 	@echo "  Logs : make logs  ·  Arrêt : make down"
+
+# Dev : MariaDB, API, et serveur Vite avec rechargement à chaud.
+dev: _base _env _deps _seed _certs _api _webdev
+	@echo ""
+	@if [ -f $(CERT_FILE) ]; then s=https; else s=http; fi; \
+	echo "✓ Site (dev) prêt → $$s://localhost:$(DEV_PORT)  ·  API :$(API_PORT)"
+	@echo "  Logs : make logs  ·  Arrêt : make down"
+
+build: _deps
+	@(cd $(FRONTEND_DIR) && npm run build)
+	@echo "✓ Build → $(FRONTEND_DIR)/dist"
 
 down: _stop-servers
 	@docker compose down
@@ -115,9 +134,12 @@ _env:
 	  echo "✓ $(BACKEND_DIR)/.env créé"; \
 	fi
 
+# npm n'actualise pas toujours le mtime de package-lock.json : la comparaison de
+# dates est donc trompeuse. On vérifie plutôt que les versions demandées sont
+# installées (`npm ls --depth=0` sort en erreur sinon), puis `npm install` sinon.
 _deps:
-	@[ -d $(BACKEND_DIR)/node_modules ] || (cd $(BACKEND_DIR) && npm install)
-	@[ -d $(FRONTEND_DIR)/node_modules ] || (cd $(FRONTEND_DIR) && npm install)
+	@(cd $(BACKEND_DIR) && npm ls --depth=0 >/dev/null 2>&1) || (cd $(BACKEND_DIR) && npm install)
+	@(cd $(FRONTEND_DIR) && npm ls --depth=0 >/dev/null 2>&1) || (cd $(FRONTEND_DIR) && npm install)
 
 # Initialise la base seulement si elle est vide (le seed est idempotent, mais on
 # évite de réécrire le schéma à chaque démarrage).
@@ -179,7 +201,15 @@ _api:
 	  echo " ✓"; \
 	fi
 
-# Lance le site (HTTPS si certificat, sinon HTTP) et attend qu'il réponde.
+# Construit le site pour la prod (frontend/dist). Le serveur `_web` sert ce
+# build ; il faut donc rebuild à chaque changement de code source.
+_build:
+	@echo "→ Build du site…"
+	@(cd $(FRONTEND_DIR) && npm run build > ../$(DEV_DIR)/build.log 2>&1) \
+	  || { echo " ✗ Échec du build :"; tail -n 30 $(DEV_DIR)/build.log; exit 1; }
+	@echo "✓ Build prêt"
+
+# Sert le site en PROD (build Vite + compression/cache) et attend qu'il réponde.
 _web:
 	@if [ "$(WEB_PORT)" -lt 1024 ] && [ "$$(id -u)" != "0" ]; then \
 	  echo "  ⚠ Port $(WEB_PORT) privilégié : 'sudo make up' requis (ou reverse proxy)."; \
@@ -187,8 +217,9 @@ _web:
 	@if lsof -nP -iTCP:$(WEB_PORT) -sTCP:LISTEN >/dev/null 2>&1; then \
 	  echo "✓ Site déjà en écoute sur :$(WEB_PORT)"; \
 	else \
-	  (cd $(FRONTEND_DIR) && WEB_PORT=$(WEB_PORT) nohup npm run dev > ../$(DEV_DIR)/web.log 2>&1 &); \
-	  printf "→ Démarrage du site"; \
+	  (cd $(FRONTEND_DIR) && WEB_PORT=$(WEB_PORT) API_TARGET=http://localhost:$(API_PORT) \
+	    nohup npm start > ../$(DEV_DIR)/web.log 2>&1 &); \
+	  printf "→ Démarrage du site (prod)"; \
 	  n=0; until curl -sfk https://localhost:$(WEB_PORT)/ >/dev/null 2>&1 || curl -sf http://localhost:$(WEB_PORT)/ >/dev/null 2>&1; do \
 	    n=$$((n+1)); [ $$n -gt $(START_TIMEOUT) ] && { echo " ✗"; tail -n 20 $(DEV_DIR)/web.log; exit 1; }; \
 	    printf "."; sleep 1; \
@@ -196,9 +227,23 @@ _web:
 	  echo " ✓"; \
 	fi
 
-# Arrête les serveurs de dev lancés par `make up` (par PID puis port).
+# Lance le serveur de DEV (Vite, rechargement à chaud) sur DEV_PORT.
+_webdev:
+	@if lsof -nP -iTCP:$(DEV_PORT) -sTCP:LISTEN >/dev/null 2>&1; then \
+	  echo "✓ Site de dev déjà en écoute sur :$(DEV_PORT)"; \
+	else \
+	  (cd $(FRONTEND_DIR) && WEB_PORT=$(DEV_PORT) nohup npm run dev > ../$(DEV_DIR)/web.log 2>&1 &); \
+	  printf "→ Démarrage du site (dev)"; \
+	  n=0; until curl -sfk https://localhost:$(DEV_PORT)/ >/dev/null 2>&1 || curl -sf http://localhost:$(DEV_PORT)/ >/dev/null 2>&1; do \
+	    n=$$((n+1)); [ $$n -gt $(START_TIMEOUT) ] && { echo " ✗"; tail -n 20 $(DEV_DIR)/web.log; exit 1; }; \
+	    printf "."; sleep 1; \
+	  done; \
+	  echo " ✓"; \
+	fi
+
+# Arrête les serveurs lancés par `make up` / `make dev` (par PID puis port).
 _stop-servers:
-	@for port in $(API_PORT) $(WEB_PORT); do \
+	@for port in $(API_PORT) $(WEB_PORT) $(DEV_PORT); do \
 	  pids=$$(lsof -nP -iTCP:$$port -sTCP:LISTEN -t 2>/dev/null); \
 	  for pid in $$pids; do \
 	    for child in $$(pgrep -P $$pid 2>/dev/null); do kill $$child 2>/dev/null; done; \

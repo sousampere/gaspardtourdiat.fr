@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "start": "node server.js",
     "preview": "vite preview",
     "certs": "mkdir -p certs && mkcert -install && mkcert -cert-file certs/localhost.pem -key-file certs/localhost-key.pem localhost 127.0.0.1 ::1 $EXTRA_HOSTS && printf '%s\\n' \"localhost 127.0.0.1 ::1 $EXTRA_HOSTS\" > certs/hosts.txt"
   },

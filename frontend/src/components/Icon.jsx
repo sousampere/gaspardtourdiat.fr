@@ -1,5 +1,19 @@
 import { lazy, Suspense } from 'react'
-import { ArrowUpRight, ArrowRight, ArrowDown, Menu, X, Shield, Rocket, Code, Server, Globe, Box } from 'lucide-react'
+// Imports PROFONDS (`lucide-react/icons/<nom>`) et non le barrel `lucide-react` :
+// en dev, Vite pré-bundle toute la bibliothèque (~2 500 icônes → 2 174 requêtes
+// de chunks pour une seule page) dès qu'un module importe le barrel. Chaque
+// fichier d'icône est autonome, on ne charge donc que ces 11 icônes.
+import ArrowUpRight from 'lucide-react/icons/arrow-up-right'
+import ArrowRight from 'lucide-react/icons/arrow-right'
+import ArrowDown from 'lucide-react/icons/arrow-down'
+import Menu from 'lucide-react/icons/menu'
+import X from 'lucide-react/icons/x'
+import Shield from 'lucide-react/icons/shield'
+import Rocket from 'lucide-react/icons/rocket'
+import Code from 'lucide-react/icons/code'
+import Server from 'lucide-react/icons/server'
+import Globe from 'lucide-react/icons/globe'
+import Box from 'lucide-react/icons/box'
 
 // Icônes : bibliothèque Lucide (https://lucide.dev/icons). Les noms s'écrivent
 // en kebab-case (`server`, `shield`, `arrow-up-right`…). Les icônes de l'app sont

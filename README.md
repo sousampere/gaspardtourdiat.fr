@@ -17,21 +17,29 @@ Makefile             raccourcis (sauvegarde/restauration de la base)
 ## Démarrage
 
 ```bash
-sudo make up   # tout démarrer : MariaDB, seed si la base est vide, HTTPS,
-               # API sur :4000 et site sur :443 (https://localhost)
+sudo make up   # PROD : build du site + serveur statique sur :443, API sur :4000
+make dev       # DEV  : serveur Vite (hot reload) sur :5173, API sur :4000
 make down      # tout arrêter (les données restent dans le volume)
 make logs      # suivre les logs de l'API et du site
+make build     # builder le site (frontend/dist) sans rien démarrer
 ```
 
-`make up` installe les dépendances si `node_modules` manque, crée
-`backend/.env` depuis `.env` s'il est absent, et réutilise l'API ou le site s'ils
-tournent déjà sur leur port. `make down` arrête ce qui écoute sur :4000 et :443,
-puis MariaDB.
+`make up` (prod) et `make dev` installent les dépendances si `node_modules`
+manque, créent `backend/.env` depuis `.env` s'il est absent, et réutilisent l'API
+ou le site s'ils tournent déjà sur leur port. `make down` arrête ce qui écoute
+sur :4000, :443 et :5173, puis MariaDB.
 
-Le port 443 est privilégié : macOS exige `sudo` (ou un reverse proxy devant
-Vite). Sans certificat, le site est servi en HTTP sur ce même port.
+**Ne jamais exposer `make dev` sur Internet** : c'est le serveur de développement
+Vite, qui sert des modules à la volée (des milliers de requêtes, sans
+compression) et sans certificat public. `make up` construit `frontend/dist` puis
+le sert avec `frontend/server.js` (compression brotli/gzip, cache long sur les
+assets hachés, proxy `/api` et `/uploads`) — c'est cette version qu'on déploie.
 
-Le front proxifie `/api` vers le backend en dev (voir `frontend/vite.config.js`).
+Le port 443 est privilégié : macOS exige `sudo` (ou un reverse proxy devant le
+site). Sans certificat, le site est servi en HTTP sur ce même port.
+
+Le front proxifie `/api` vers le backend : via Vite en dev (`frontend/vite.config.js`)
+et via `frontend/server.js` en prod.
 
 ### HTTPS local (sans alerte)
 
@@ -60,8 +68,9 @@ Sans certificat, `npm run dev` continue de servir en HTTP.
   `rootCA.pem` (voir `mkcert -CAROOT`) ;
 - pour des visiteurs quelconques, seul un certificat d'une autorité publique
   (Let's Encrypt) fonctionnera : il faut un nom de domaine et un reverse proxy
-  (Caddy/nginx) devant le site. `make up` sert un serveur de dev, à ne pas
-  exposer tel quel sur Internet.
+  (Caddy/nginx) devant le site. `make up` sert le build de production, mais avec
+  le certificat mkcert il reste à compléter par un certificat public. N'expose
+  jamais `make dev` (serveur Vite) sur Internet.
 
 ### Dépannage : `Access denied for user 'portfolio'@'172.18.0.1'`
 
@@ -154,7 +163,8 @@ et les collections `socials`, `stats`, `services`, `experience`,
 Tout ce qui est édité dans l'admin vit en base. Deux commandes suffisent :
 
 ```sh
-make up                 # démarre tout (MariaDB, API, site)
+make up                 # prod : build + serveur statique (MariaDB, API, site)
+make dev                # dev : serveur Vite avec hot reload
 make down               # arrête tout (le volume de données est conservé)
 make clean              # supprime la base et son volume → repart de zéro
 make backup             # backups/portfolio-<date>.sql (dump complet)
